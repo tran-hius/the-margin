@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   FileText,
@@ -60,19 +60,22 @@ export const DashboardOverviewPage: React.FC = () => {
   const paddingX = 40;
   const paddingY = 30;
 
-  const getCoordinates = (index: number, val: number) => {
-    const x = paddingX + (index / (chartData.length - 1)) * (chartWidth - paddingX * 2);
-    const normalizedY = (val - minView) / (maxView - minView || 1);
-    const y = chartHeight - paddingY - normalizedY * (chartHeight - paddingY * 2);
-    return { x, y };
-  };
+  const getCoordinates = useCallback(
+    (index: number, val: number) => {
+      const x = paddingX + (index / (chartData.length - 1)) * (chartWidth - paddingX * 2);
+      const normalizedY = (val - minView) / (maxView - minView || 1);
+      const y = chartHeight - paddingY - normalizedY * (chartHeight - paddingY * 2);
+      return { x, y };
+    },
+    [chartData.length, minView, maxView],
+  );
 
   const pathD = useMemo(() => {
     return chartData.reduce((acc, curr, index) => {
       const { x, y } = getCoordinates(index, curr.views);
       return index === 0 ? `M ${x} ${y}` : `${acc} L ${x} ${y}`;
     }, '');
-  }, [chartData, maxView, minView]);
+  }, [chartData, getCoordinates]);
 
   const areaD = useMemo(() => {
     if (chartData.length === 0) return '';
@@ -80,7 +83,7 @@ export const DashboardOverviewPage: React.FC = () => {
     const last = getCoordinates(chartData.length - 1, chartData[chartData.length - 1].views);
     const bottomY = chartHeight - paddingY;
     return `${pathD} L ${last.x} ${bottomY} L ${first.x} ${bottomY} Z`;
-  }, [pathD, chartData]);
+  }, [pathD, chartData, getCoordinates]);
 
   const formatDate = (iso: string) => {
     if (!iso) return 'Draft';

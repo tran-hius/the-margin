@@ -43,17 +43,20 @@ export const ArticleDetailPage: React.FC = () => {
     return posts.find((p) => p.slug === slug || p.id === slug);
   }, [posts, slug]);
 
+  const postId = post?.id;
+  const postContent = post?.content;
+
   // Increment views on load
   useEffect(() => {
-    if (post) {
-      incrementViews(post.id);
+    if (postId) {
+      incrementViews(postId);
     }
-  }, [post?.id, incrementViews]);
+  }, [postId, incrementViews]);
 
   // Extract Table of Contents from content
   const tableOfContents = useMemo(() => {
-    if (!post) return [];
-    const lines = post.content.split('\n');
+    if (!postContent) return [];
+    const lines = postContent.split('\n');
     const items: { id: string; title: string; level: number }[] = [];
 
     lines.forEach((line) => {
@@ -69,13 +72,13 @@ export const ArticleDetailPage: React.FC = () => {
     });
 
     return items;
-  }, [post?.content]);
+  }, [postContent]);
 
   // Filter approved comments for this post
   const postComments = useMemo(() => {
-    if (!post) return [];
-    return comments.filter((c) => c.postId === post.id && c.status === 'approved');
-  }, [comments, post?.id]);
+    if (!postId) return [];
+    return comments.filter((c) => c.postId === postId && c.status === 'approved');
+  }, [comments, postId]);
 
   // Category info
   const category = categories.find((c) => c.id === post?.categoryId);
