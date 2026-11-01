@@ -1,308 +1,272 @@
 import React, { useState } from 'react';
+import ReactMarkdown, { type Components } from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { Check, Copy } from 'lucide-react';
 
-interface ArticleContentProps {
+export interface ArticleContentProps {
   content: string;
   enableDropCap?: boolean;
+  variant?: 'article' | 'comment';
 }
 
-export const ArticleContent: React.FC<ArticleContentProps> = ({ content, enableDropCap = true }) => {
-  const [copiedCodeIndex, setCopiedCodeIndex] = useState<number | null>(null);
+function extractTextFromChildren(children: React.ReactNode): string {
+  if (typeof children === 'string' || typeof children === 'number') {
+    return String(children);
+  }
+  if (Array.isArray(children)) {
+    return children.map(extractTextFromChildren).join('');
+  }
+  if (React.isValidElement<{ children?: React.ReactNode }>(children)) {
+    return extractTextFromChildren(children.props.children);
+  }
+  return '';
+}
 
-  const handleCopyCode = (text: string, index: number) => {
-    navigator.clipboard.writeText(text);
-    setCopiedCodeIndex(index);
-    setTimeout(() => {
-      setCopiedCodeIndex(null);
-    }, 2000);
+export function slugifyHeading(text: string): string {
+  return text
+    .replace(/[`*_~]/g, '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^\w\s-]/g, '')
+    .replace(/[\s_-]+/g, '-');
+}
+
+interface CodeBlockProps {
+  language: string;
+  codeText: string;
+}
+
+const EditorialCodeBlock: React.FC<CodeBlockProps> = ({ language, codeText }) => {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = () => {
+    void navigator.clipboard.writeText(codeText);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
-  // Parse markdown-like blocks
-  const parseContent = (text: string) => {
-    const lines = text.split('\n');
-    const elements: React.ReactNode[] = [];
-    let currentParagraph: string[] = [];
-    let currentCodeBlock: { language: string; lines: string[] } | null = null;
-    let currentList: { type: 'ul' | 'ol'; items: string[] } | null = null;
-    let currentBlockquote: string[] = [];
-    let codeBlockCount = 0;
-    let isFirstParagraph = true;
+  return (
+    <div className="my-8 border border-[#E4E4DC] bg-[#111215] text-[#E5E5DE] rounded-sm overflow-hidden text-sm shadow-xs">
+      <div className="flex items-center justify-between px-4 py-2 border-b border-[#27282D] bg-[#181A1F] text-xs font-editorial-mono text-[#8E8F96]">
+        <span className="uppercase tracking-wider">{language || 'text'}</span>
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="flex items-center gap-1.5 hover:text-white transition-colors cursor-pointer"
+          title="Copy code"
+        >
+          {copied ? (
+            <>
+              <Check className="w-3.5 h-3.5 text-emerald-400" />
+              <span className="text-emerald-400">Copied</span>
+            </>
+          ) : (
+            <>
+              <Copy className="w-3.5 h-3.5" />
+              <span>Copy</span>
+            </>
+          )}
+        </button>
+      </div>
+      <pre className="p-4 sm:p-5 overflow-x-auto font-editorial-mono leading-relaxed text-xs sm:text-[13px] text-[#F3F4F6] m-0">
+        <code>{codeText}</code>
+      </pre>
+    </div>
+  );
+};
 
-    const flushParagraph = () => {
-      if (currentParagraph.length > 0) {
-        const pText = currentParagraph.join(' ').trim();
-        if (pText) {
-          const isDrop = isFirstParagraph && enableDropCap && pText.length > 30;
-          elements.push(
-            <p
-              key={`p-${elements.length}`}
-              className={`text-[#27282D] text-lg sm:text-[19px] leading-[1.8] mb-6 font-editorial-serif tracking-normal ${
-                isDrop
-                  ? 'first-letter:float-left first-letter:text-5xl sm:first-letter:text-6xl first-letter:pr-3 first-letter:font-editorial-serif first-letter:font-bold first-letter:text-[#111215] first-letter:leading-none'
-                  : ''
-              }`}
-            >
-              {formatInlineStyles(pText)}
-            </p>
-          );
-          if (isFirstParagraph) isFirstParagraph = false;
-        }
-        currentParagraph = [];
-      }
-    };
+export const ArticleContent: React.FC<ArticleContentProps> = ({
+  content,
+  enableDropCap = true,
+  variant = 'article',
+}) => {
+  const isComment = variant === 'comment';
 
-    const flushCodeBlock = () => {
-      if (currentCodeBlock) {
-        const codeText = currentCodeBlock.lines.join('\n');
-        const currentIndex = codeBlockCount++;
-        const lang = currentCodeBlock.language || 'text';
-        elements.push(
-          <div
-            key={`code-${elements.length}`}
-            className="my-8 border border-[#E4E4DC] bg-[#111215] text-[#E5E5DE] overflow-hidden text-sm"
-          >
-            <div className="flex items-center justify-between px-4 py-2 border-b border-[#27282D] bg-[#181A1F] text-xs font-editorial-mono text-[#8E8F96]">
-              <span className="uppercase tracking-wider">{lang}</span>
-              <button
-                type="button"
-                onClick={() => handleCopyCode(codeText, currentIndex)}
-                className="flex items-center gap-1.5 hover:text-white transition-colors cursor-pointer"
-                title="Copy code"
-              >
-                {copiedCodeIndex === currentIndex ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                    <span className="text-emerald-400">Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>Copy</span>
-                  </>
-                )}
-              </button>
-            </div>
-            <pre className="p-4 sm:p-5 overflow-x-auto font-editorial-mono leading-relaxed text-xs sm:text-[13px] text-[#F3F4F6]">
-              <code>{codeText}</code>
-            </pre>
-          </div>
+  const markdownComponents: Components = {
+    p: ({ children }) => {
+      if (isComment) {
+        return (
+          <p className="text-sm font-editorial-serif text-[#27282D] leading-relaxed mb-2 last:mb-0">
+            {children}
+          </p>
         );
-        currentCodeBlock = null;
       }
-    };
 
-    const flushList = () => {
-      if (currentList) {
-        const ListTag = currentList.type;
-        elements.push(
-          <ListTag
-            key={`list-${elements.length}`}
-            className={`my-6 pl-6 space-y-2 text-[#27282D] text-lg sm:text-[19px] font-editorial-serif leading-[1.75] ${
-              currentList.type === 'ol' ? 'list-decimal' : 'list-disc marker:text-[#C93B2B]'
-            }`}
-          >
-            {currentList.items.map((item, idx) => (
-              <li key={idx}>{formatInlineStyles(item)}</li>
-            ))}
-          </ListTag>
+      return (
+        <p className="text-[#27282D] text-lg sm:text-[19px] leading-[1.8] mb-6 font-editorial-serif tracking-normal">
+          {children}
+        </p>
+      );
+    },
+
+    h1: ({ children }) => {
+      const slugId = slugifyHeading(extractTextFromChildren(children));
+      return (
+        <h1
+          id={slugId}
+          className="text-2xl sm:text-4xl font-bold font-editorial-serif text-[#111215] mt-12 mb-6 pt-6 border-t border-[#111215] scroll-mt-24"
+        >
+          {children}
+        </h1>
+      );
+    },
+
+    h2: ({ children }) => {
+      const slugId = slugifyHeading(extractTextFromChildren(children));
+      return (
+        <h2
+          id={slugId}
+          className="text-2xl sm:text-3xl font-bold font-editorial-serif text-[#111215] mt-12 mb-5 pt-6 border-t border-[#E4E4DC] scroll-mt-24"
+        >
+          {children}
+        </h2>
+      );
+    },
+
+    h3: ({ children }) => {
+      const slugId = slugifyHeading(extractTextFromChildren(children));
+      return (
+        <h3
+          id={slugId}
+          className="text-xl sm:text-2xl font-bold font-editorial-serif text-[#111215] mt-10 mb-4 pt-4 border-t border-[#EDEDE6] scroll-mt-24"
+        >
+          {children}
+        </h3>
+      );
+    },
+
+    h4: ({ children }) => {
+      const slugId = slugifyHeading(extractTextFromChildren(children));
+      return (
+        <h4
+          id={slugId}
+          className="text-lg sm:text-xl font-bold font-editorial-serif text-[#111215] mt-8 mb-3 scroll-mt-24"
+        >
+          {children}
+        </h4>
+      );
+    },
+
+    strong: ({ children }) => (
+      <strong className="font-semibold text-[#111215]">{children}</strong>
+    ),
+
+    em: ({ children }) => <em className="italic">{children}</em>,
+
+    a: ({ href, children }) => (
+      <a
+        href={href}
+        target={href?.startsWith('http') ? '_blank' : undefined}
+        rel={href?.startsWith('http') ? 'noopener noreferrer' : undefined}
+        className="text-[#C93B2B] underline underline-offset-4 decoration-[#C93B2B]/40 hover:decoration-[#C93B2B] transition-colors"
+      >
+        {children}
+      </a>
+    ),
+
+    blockquote: ({ children }) => (
+      <blockquote className="my-8 border-l-2 border-[#C93B2B] pl-6 sm:pl-8 py-2 italic font-editorial-serif text-xl sm:text-2xl text-[#111215] leading-relaxed bg-[#F4F4EE]/40 [&>p]:mb-2 [&>p:last-child]:mb-0">
+        {children}
+      </blockquote>
+    ),
+
+    ul: ({ children }) => (
+      <ul className="my-6 pl-6 space-y-2 text-[#27282D] text-lg sm:text-[19px] font-editorial-serif leading-[1.75] list-disc marker:text-[#C93B2B]">
+        {children}
+      </ul>
+    ),
+
+    ol: ({ children }) => (
+      <ol className="my-6 pl-6 space-y-2 text-[#27282D] text-lg sm:text-[19px] font-editorial-serif leading-[1.75] list-decimal marker:text-[#C93B2B] marker:font-editorial-mono marker:text-sm marker:font-semibold">
+        {children}
+      </ol>
+    ),
+
+    li: ({ children }) => <li className="pl-1">{children}</li>,
+
+    hr: () => <hr className="my-10 border-t border-[#E4E4DC]" />,
+
+    img: ({ src, alt }) => (
+      <figure className="my-8 border border-[#E4E4DC] bg-[#FFFFFF] overflow-hidden">
+        <img
+          src={src}
+          alt={alt || ''}
+          className="w-full object-cover max-h-[520px]"
+        />
+        {alt && (
+          <figcaption className="p-2.5 text-xs font-editorial-mono text-[#8E8F96] border-t border-[#E4E4DC] bg-[#FFFFFF]">
+            {alt}
+          </figcaption>
+        )}
+      </figure>
+    ),
+
+    table: ({ children }) => (
+      <div className="my-8 overflow-x-auto border border-[#E4E4DC]">
+        <table className="w-full text-left border-collapse text-sm font-editorial-sans">
+          {children}
+        </table>
+      </div>
+    ),
+
+    thead: ({ children }) => (
+      <thead className="bg-[#F4F4EE] border-b border-[#E4E4DC] text-xs font-editorial-mono uppercase tracking-wider text-[#111215]">
+        {children}
+      </thead>
+    ),
+
+    th: ({ children }) => (
+      <th className="py-3 px-4 font-semibold border-r last:border-r-0 border-[#E4E4DC]">
+        {children}
+      </th>
+    ),
+
+    td: ({ children }) => (
+      <td className="py-3 px-4 border-t border-r last:border-r-0 border-[#E4E4DC] text-[#27282D]">
+        {children}
+      </td>
+    ),
+
+    pre: ({ children }) => <>{children}</>,
+
+    code: ({ className, children, node }) => {
+      const rawCode = String(children).replace(/\n$/, '');
+      const languageMatch = /language-([\w-]+)/.exec(className || '');
+      const isMultiLine =
+        rawCode.includes('\n') ||
+        Boolean(languageMatch) ||
+        Boolean(
+          node?.position &&
+            node.position.start.line !== node.position.end.line,
         );
-        currentList = null;
-      }
-    };
 
-    const flushBlockquote = () => {
-      if (currentBlockquote.length > 0) {
-        const quoteText = currentBlockquote.join('\n');
-        elements.push(
-          <blockquote
-            key={`quote-${elements.length}`}
-            className="my-8 border-l-2 border-[#C93B2B] pl-6 sm:pl-8 py-2 italic font-editorial-serif text-xl sm:text-2xl text-[#111215] leading-relaxed bg-[#F4F4EE]/40"
-          >
-            {quoteText.split('\n').map((line, idx) => (
-              <p key={idx} className={idx > 0 ? 'mt-2 text-base not-italic text-[#585960] font-editorial-sans' : ''}>
-                {formatInlineStyles(line)}
-              </p>
-            ))}
-          </blockquote>
-        );
-        currentBlockquote = [];
-      }
-    };
-
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-
-      // Code fence toggles
-      if (line.startsWith('```')) {
-        if (currentCodeBlock) {
-          flushCodeBlock();
-        } else {
-          flushParagraph();
-          flushList();
-          flushBlockquote();
-          const language = line.slice(3).trim();
-          currentCodeBlock = { language, lines: [] };
-        }
-        continue;
+      if (isMultiLine) {
+        const lang = languageMatch?.[1] || 'text';
+        return <EditorialCodeBlock language={lang} codeText={rawCode} />;
       }
 
-      if (currentCodeBlock) {
-        currentCodeBlock.lines.push(line);
-        continue;
-      }
-
-      // Headings
-      if (line.startsWith('### ')) {
-        flushParagraph();
-        flushList();
-        flushBlockquote();
-        const headingText = line.replace('### ', '').trim();
-        const slugId = headingText.toLowerCase().replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-');
-        elements.push(
-          <h3
-            key={`h3-${elements.length}`}
-            id={slugId}
-            className="text-xl sm:text-2xl font-bold font-editorial-serif text-[#111215] mt-10 mb-4 pt-4 border-t border-[#EDEDE6] scroll-mt-24"
-          >
-            {headingText}
-          </h3>
-        );
-        continue;
-      }
-
-      if (line.startsWith('## ')) {
-        flushParagraph();
-        flushList();
-        flushBlockquote();
-        const headingText = line.replace('## ', '').trim();
-        const slugId = headingText.toLowerCase().replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-');
-        elements.push(
-          <h2
-            key={`h2-${elements.length}`}
-            id={slugId}
-            className="text-2xl sm:text-3xl font-bold font-editorial-serif text-[#111215] mt-12 mb-5 pt-6 border-t border-[#E4E4DC] scroll-mt-24"
-          >
-            {headingText}
-          </h2>
-        );
-        continue;
-      }
-
-      // Blockquotes
-      if (line.startsWith('> ')) {
-        flushParagraph();
-        flushList();
-        currentBlockquote.push(line.replace('> ', ''));
-        continue;
-      }
-
-      // Bullet lists
-      if (line.startsWith('* ') || line.startsWith('- ')) {
-        flushParagraph();
-        flushBlockquote();
-        if (!currentList || currentList.type !== 'ul') {
-          flushList();
-          currentList = { type: 'ul', items: [] };
-        }
-        currentList.items.push(line.slice(2));
-        continue;
-      }
-
-      // Numbered lists
-      const numberedMatch = line.match(/^\d+\.\s+(.*)/);
-      if (numberedMatch) {
-        flushParagraph();
-        flushBlockquote();
-        if (!currentList || currentList.type !== 'ol') {
-          flushList();
-          currentList = { type: 'ol', items: [] };
-        }
-        currentList.items.push(numberedMatch[1]);
-        continue;
-      }
-
-      // Empty lines flush paragraphs and lists
-      if (line.trim() === '') {
-        flushParagraph();
-        flushList();
-        flushBlockquote();
-        continue;
-      }
-
-      // Normal prose line
-      currentParagraph.push(line);
-    }
-
-    // Flush remaining
-    flushParagraph();
-    flushCodeBlock();
-    flushList();
-    flushBlockquote();
-
-    return elements;
+      // Inline <code> styling (Editorial / Notion style)
+      return (
+        <code className="px-1.5 py-0.5 mx-0.5 rounded-[3px] font-editorial-mono text-[0.85em] bg-[#F4F4EE] text-[#C93B2B] border border-[#E4E4DC] font-medium break-words">
+          {rawCode}
+        </code>
+      );
+    },
   };
 
-  // Quick inline styles: bold, italic, inline code, links
-  const formatInlineStyles = (text: string): React.ReactNode => {
-    // Regex splits for inline elements: `code`, **bold**, *italic*, [link](url)
-    const parts: React.ReactNode[] = [];
-    let remaining = text;
-    let keyIdx = 0;
+  const dropCapClasses =
+    !isComment && enableDropCap
+      ? '[&>p:first-of-type]:first-letter:float-left [&>p:first-of-type]:first-letter:text-5xl sm:[&>p:first-of-type]:first-letter:text-6xl [&>p:first-of-type]:first-letter:pr-3 [&>p:first-of-type]:first-letter:font-editorial-serif [&>p:first-of-type]:first-letter:font-bold [&>p:first-of-type]:first-letter:text-[#111215] [&>p:first-of-type]:first-letter:leading-none'
+      : '';
 
-    while (remaining.length > 0) {
-      // Inline Code: `...`
-      const codeMatch = remaining.match(/^(.*?)`([^`]+)`(.*)$/s);
-      // Bold: **...**
-      const boldMatch = remaining.match(/^(.*?)\*\*([^*]+)\*\*(.*)$/s);
-      // Italic: *...*
-      const italicMatch = remaining.match(/^(.*?)\*([^*]+)\*(.*)$/s);
-
-      // Find the earliest match
-      const candidates: { type: string; match: RegExpMatchArray; index: number }[] = [];
-      if (codeMatch && codeMatch[1] !== undefined) candidates.push({ type: 'code', match: codeMatch, index: codeMatch[1].length });
-      if (boldMatch && boldMatch[1] !== undefined) candidates.push({ type: 'bold', match: boldMatch, index: boldMatch[1].length });
-      if (italicMatch && italicMatch[1] !== undefined) candidates.push({ type: 'italic', match: italicMatch, index: italicMatch[1].length });
-
-      if (candidates.length === 0) {
-        parts.push(remaining);
-        break;
-      }
-
-      candidates.sort((a, b) => a.index - b.index);
-      const earliest = candidates[0];
-
-      if (earliest.type === 'code') {
-        const [, before, content, after] = earliest.match;
-        if (before) parts.push(before);
-        parts.push(
-          <code key={`code-${keyIdx++}`} className="px-1.5 py-0.5 font-editorial-mono text-[0.88em] bg-[#F4F4EE] border border-[#E4E4DC] text-[#111215]">
-            {content}
-          </code>
-        );
-        remaining = after;
-      } else if (earliest.type === 'bold') {
-        const [, before, content, after] = earliest.match;
-        if (before) parts.push(before);
-        parts.push(
-          <strong key={`b-${keyIdx++}`} className="font-semibold text-[#111215]">
-            {content}
-          </strong>
-        );
-        remaining = after;
-      } else if (earliest.type === 'italic') {
-        const [, before, content, after] = earliest.match;
-        if (before) parts.push(before);
-        parts.push(
-          <em key={`i-${keyIdx++}`} className="italic">
-            {content}
-          </em>
-        );
-        remaining = after;
-      }
-    }
-
-    return parts;
-  };
-
-  return <div className="article-body max-w-none">{parseContent(content)}</div>;
+  return (
+    <div className={`article-body max-w-none ${dropCapClasses}`}>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={markdownComponents}
+      >
+        {content}
+      </ReactMarkdown>
+    </div>
+  );
 };

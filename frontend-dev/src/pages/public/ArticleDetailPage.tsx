@@ -17,7 +17,7 @@ import { useBlog } from '../../context/BlogContext';
 import { useToast } from '../../context/ToastContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
-import { ArticleContent } from '../../components/common/ArticleContent';
+import { ArticleContent, slugifyHeading } from '../../components/common/ArticleContent';
 
 export const ArticleDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -61,12 +61,14 @@ export const ArticleDetailPage: React.FC = () => {
 
     lines.forEach((line) => {
       if (line.startsWith('## ')) {
-        const title = line.replace('## ', '').trim();
-        const id = title.toLowerCase().replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-');
+        const rawTitle = line.replace('## ', '').trim();
+        const title = rawTitle.replace(/[`*_~]/g, '');
+        const id = slugifyHeading(rawTitle);
         items.push({ id, title, level: 2 });
       } else if (line.startsWith('### ')) {
-        const title = line.replace('### ', '').trim();
-        const id = title.toLowerCase().replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-');
+        const rawTitle = line.replace('### ', '').trim();
+        const title = rawTitle.replace(/[`*_~]/g, '');
+        const id = slugifyHeading(rawTitle);
         items.push({ id, title, level: 3 });
       }
     });
@@ -387,9 +389,13 @@ export const ArticleDetailPage: React.FC = () => {
                         {formatDate(com.createdAt)}
                       </span>
                     </div>
-                    <p className="text-sm font-editorial-serif text-[#27282D] leading-relaxed">
-                      {com.content}
-                    </p>
+                    <div className="text-sm font-editorial-serif text-[#27282D] leading-relaxed">
+                      <ArticleContent
+                        content={com.content}
+                        enableDropCap={false}
+                        variant="comment"
+                      />
+                    </div>
                   </div>
                 ))}
               </div>

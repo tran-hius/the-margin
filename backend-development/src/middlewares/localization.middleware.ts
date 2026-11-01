@@ -299,13 +299,19 @@ async function autoTranslateText(
     return cached;
   }
 
-  // Extract fenced code blocks (```...```) so code is never altered
+  // Extract fenced code blocks (```...```) and inline code (`...`) so code is never altered
   const codeBlocks: string[] = [];
-  const textWithoutCode = text.replace(/```[\s\S]*?```/g, (match) => {
-    const idx = codeBlocks.length;
-    codeBlocks.push(match);
-    return `__CODE_BLOCK_${idx}__`;
-  });
+  const textWithoutCode = text
+    .replace(/```[\s\S]*?```/g, (match) => {
+      const idx = codeBlocks.length;
+      codeBlocks.push(match);
+      return `__CODE_BLOCK_${idx}__`;
+    })
+    .replace(/`[^`\n]+`/g, (match) => {
+      const idx = codeBlocks.length;
+      codeBlocks.push(match);
+      return `__CODE_BLOCK_${idx}__`;
+    });
 
   try {
     const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${targetLang}&dt=t&q=${encodeURIComponent(
