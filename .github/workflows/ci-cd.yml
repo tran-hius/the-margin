@@ -1,0 +1,107 @@
+name: Full-Stack CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  backend-ci:
+    name: Backend - Lint, Typecheck & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./backend-development
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: ./backend-development/package-lock.json
+
+      - name: Install Backend dependencies
+        run: npm ci
+
+      - name: Check formatting (Prettier)
+        run: npm run format:check
+
+      - name: Lint Backend (ESLint)
+        run: npm run lint
+
+      - name: Typecheck Backend (TypeScript)
+        run: npm run typecheck
+
+      - name: Build Backend
+        run: npm run build
+
+  frontend-ci:
+    name: Frontend - Lint & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./frontend-dev
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: ./frontend-dev/package-lock.json
+
+      - name: Install Frontend dependencies
+        run: npm ci
+
+      - name: Lint Frontend (Oxlint)
+        run: npm run lint
+
+      - name: Build Frontend
+        run: npm run build
+
+  docker-validation:
+    name: Validate Docker Compose & Build Images
+    runs-on: ubuntu-latest
+    needs: [backend-ci, frontend-ci]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare .env from .env.example
+        run: cp .env.example .env
+
+      - name: Validate Development Docker Compose config
+        run: docker compose config -q
+
+      - name: Validate Production Docker Compose config
+        run: docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Backend Docker Image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend-development
+          push: false
+          tags: vibe-blog-backend:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build Frontend Docker Image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend-dev
+          push: false
+          tags: vibe-blog-frontend:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
