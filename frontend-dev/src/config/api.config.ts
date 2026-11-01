@@ -1,0 +1,38 @@
+/**
+ * Centralized API Configuration for Frontend
+ * Avoids hardcoding API URLs across components.
+ */
+const rawBaseUrl =
+  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() ||
+  '/api/v1';
+
+export const API_CONFIG = {
+  baseUrl: rawBaseUrl.replace(/\/+$/, ''),
+  endpoints: {
+    auth: {
+      login: '/auth/login',
+      refresh: '/auth/refresh',
+      logout: '/auth/logout',
+      me: '/auth/me',
+    },
+    posts: {
+      publicList: '/posts',
+      publicBySlug: (slug: string) => `/posts/slug/${encodeURIComponent(slug)}`,
+      adminAll: '/posts/admin/all',
+      byId: (id: string | number) => `/posts/${id}`,
+      publish: (id: string | number) => `/posts/${id}/publish`,
+      unpublish: (id: string | number) => `/posts/${id}/unpublish`,
+    },
+    categories: {
+      base: '/categories',
+      byId: (id: string | number) => `/categories/${id}`,
+    },
+    tags: {
+      base: '/tags',
+      byId: (id: string | number) => `/tags/${id}`,
+    },
+    uploads: {
+      image: '/uploads/image',
+    },
+  },
+} as const;

@@ -1,0 +1,684 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Heading2,
+  Heading3,
+  Bold,
+  Italic,
+  Quote,
+  Code,
+  List,
+  ListOrdered,
+  Image as ImageIcon,
+  Eye,
+  Save,
+  CheckCircle,
+  ArrowLeft,
+  X,
+} from 'lucide-react';
+import { useBlog } from '../../context/BlogContext';
+import { useToast } from '../../context/ToastContext';
+import type { Post, PostStatus } from '../../types/blog';
+import { ArticleContent } from '../common/ArticleContent';
+
+interface PostEditorProps {
+  initialPost?: Post;
+  mode: 'create' | 'edit';
+}
+
+export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, mode }) => {
+  const { categories, media, createPost, updatePost, uploadMediaFile, settings } = useBlog();
+  const { showToast } = useToast();
+  const navigate = useNavigate();
+
+  // Form states
+  const [title, setTitle] = useState(initialPost?.title || '');
+  const [slug, setSlug] = useState(initialPost?.slug || '');
+  const [isSlugManual, setIsSlugManual] = useState(mode === 'edit');
+  const [subtitle, setSubtitle] = useState(initialPost?.subtitle || '');
+  const [content, setContent] = useState(initialPost?.content || '');
+  const [coverImage, setCoverImage] = useState(
+    initialPost?.coverImage ||
+      'https://images.unsplash.com/photo-1507842229451-7f01be7fe80d?auto=format&fit=crop&w=1200&q=80'
+  );
+  const [coverCaption, setCoverCaption] = useState(initialPost?.coverCaption || '');
+  const [categoryId, setCategoryId] = useState(initialPost?.categoryId || categories[0]?.id || '');
+  const [tags, setTags] = useState<string[]>(initialPost?.tags || ['Design', 'Typography']);
+  const [tagInput, setTagInput] = useState('');
+  const status = initialPost?.status || 'draft';
+  const [featured, setFeatured] = useState<boolean>(initialPost?.featured || false);
+
+  // SEO states
+  const [metaTitle, setMetaTitle] = useState(initialPost?.seo?.metaTitle || '');
+  const [metaDescription, setMetaDescription] = useState(initialPost?.seo?.metaDescription || '');
+
+  // UI modes
+  const [previewModalOpen, setPreviewModalOpen] = useState(false);
+  const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  // Auto slug generation from title
+  useEffect(() => {
+    if (!isSlugManual && title) {
+      const generated = title
+        .toLowerCase()
+        .trim()
+        .replace(/[^\w\s-]/g, '')
+        .replace(/[\s_-]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+      setSlug(generated);
+    }
+  }, [title, isSlugManual]);
+
+  // Reading time estimation
+  const readingTimeEstimate = useMemo(() => {
+    const wordCount = content.trim().split(/\s+/).filter(Boolean).length;
+    const minutes = Math.max(1, Math.ceil(wordCount / 200));
+    return `${minutes} min read`;
+  }, [content]);
+
+  // Insert markdown syntax helper
+  const insertSyntax = (prefix: string, suffix = '') => {
+    const textarea = document.getElementById('content-editor-textarea') as HTMLTextAreaElement;
+    if (!textarea) return;
+
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const selected = content.substring(start, end);
+
+    const replacement = `${prefix}${selected || 'text'}${suffix}`;
+    const newContent = content.substring(0, start) + replacement + content.substring(end);
+    setContent(newContent);
+
+    setTimeout(() => {
+      textarea.focus();
+      textarea.setSelectionRange(start + prefix.length, start + replacement.length - suffix.length);
+    }, 10);
+  };
+
+  const handleAddTag = (e: React.KeyboardEvent | React.MouseEvent) => {
+    if ('key' in e && e.key !== 'Enter') return;
+    e.preventDefault();
+    const trimmed = tagInput.trim();
+    if (trimmed && !tags.includes(trimmed)) {
+      setTags([...tags, trimmed]);
+      setTagInput('');
+    }
+  };
+
+  const handleRemoveTag = (tagToRemove: string) => {
+    setTags(tags.filter((t) => t !== tagToRemove));
+  };
+
+  const handleSave = (intendedStatus: PostStatus) => {
+    if (!title.trim()) {
+      showToast({
+        type: 'error',
+        title: 'Title Required',
+        message: 'Please provide a title for this dispatch before saving.',
+      });
+      return;
+    }
+
+    if (!slug.trim()) {
+      showToast({
+        type: 'error',
+        title: 'Slug Required',
+        message: 'Please generate or provide a URL slug.',
+      });
+      return;
+    }
+
+    setIsSaving(true);
+
+    const postPayload = {
+      title: title.trim(),
+      slug: slug.trim(),
+      subtitle: subtitle.trim(),
+      content: content.trim(),
+      coverImage: coverImage.trim(),
+      coverCaption: coverCaption.trim(),
+      categoryId,
+      tags,
+      author: {
+        name: settings.authorName,
+        role: settings.authorRole,
+        avatar: settings.authorAvatar,
+        bio: settings.authorBio,
+      },
+      status: intendedStatus,
+      readingTime: readingTimeEstimate,
+      featured,
+      seo: {
+        metaTitle: metaTitle.trim() || title.trim(),
+        metaDescription: metaDescription.trim() || subtitle.trim(),
+      },
+    };
+
+    setTimeout(() => {
+      if (mode === 'create') {
+        const created = createPost(postPayload);
+        showToast({
+          type: 'success',
+          title: intendedStatus === 'published' ? 'Dispatch Published' : 'Draft Saved',
+          message: `"${created.title}" successfully recorded.`,
+        });
+        navigate(`/admin/posts`);
+      } else if (initialPost) {
+        updatePost(initialPost.id, postPayload);
+        showToast({
+          type: 'success',
+          title: 'Dispatch Updated',
+          message: `Saved changes to "${title}".`,
+        });
+        navigate(`/admin/posts`);
+      }
+      setIsSaving(false);
+    }, 300);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E4E4DC] pb-4">
+        <button
+          type="button"
+          onClick={() => navigate('/admin/posts')}
+          className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#585960] hover:text-[#111215] cursor-pointer"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to Articles</span>
+        </button>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setPreviewModalOpen(true)}
+            className="px-3.5 py-1.5 bg-[#FFFFFF] border border-[#E4E4DC] hover:border-[#111215] text-[#111215] text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+          >
+            <Eye className="w-3.5 h-3.5" />
+            <span>Full Preview</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={() => handleSave('draft')}
+            className="px-3.5 py-1.5 bg-[#F4F4EE] hover:bg-[#E4E4DC] text-[#111215] text-xs font-semibold uppercase tracking-wider border border-[#E4E4DC] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>Save Draft</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={() => handleSave('published')}
+            className="px-4 py-1.5 bg-[#C93B2B] hover:bg-[#A82E20] text-white text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            <CheckCircle className="w-3.5 h-3.5" />
+            <span>{mode === 'edit' && status === 'published' ? 'Update & Publish' : 'Publish Live'}</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="lg:col-span-8 bg-[#FFFFFF] border border-[#E4E4DC] p-6 sm:p-8 space-y-6">
+          <div>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Article Title..."
+              className="w-full text-2xl sm:text-4xl font-bold font-editorial-serif text-[#111215] placeholder-[#C2C3C8] focus:outline-none border-b border-transparent focus:border-[#E4E4DC] pb-2"
+            />
+          </div>
+
+          <div>
+            <textarea
+              rows={2}
+              value={subtitle}
+              onChange={(e) => setSubtitle(e.target.value)}
+              placeholder="Lead deck / Standfirst: Summarize the central thesis or tension in one or two sentences..."
+              className="w-full text-base sm:text-lg font-editorial-serif italic text-[#585960] placeholder-[#C2C3C8] focus:outline-none border-b border-transparent focus:border-[#E4E4DC] pb-2 resize-none"
+            />
+          </div>
+
+          <div className="sticky top-16 z-20 bg-[#F4F4EE] border border-[#E4E4DC] p-1.5 flex flex-wrap items-center gap-1 text-xs">
+            <button
+              type="button"
+              onClick={() => insertSyntax('## ', '\n')}
+              className="p-1.5 hover:bg-[#FFFFFF] text-[#585960] hover:text-[#111215] cursor-pointer"
+              title="Heading 2"
+            >
+              <Heading2 className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => insertSyntax('### ', '\n')}
+              className="p-1.5 hover:bg-[#FFFFFF] text-[#585960] hover:text-[#111215] cursor-pointer"
+              title="Heading 3"
+            >
+              <Heading3 className="w-4 h-4" />
+            </button>
+            <div className="w-[1px] h-4 bg-[#E4E4DC] mx-1" />
+            <button
+              type="button"
+              onClick={() => insertSyntax('**', '**')}
+              className="p-1.5 hover:bg-[#FFFFFF] text-[#585960] hover:text-[#111215] cursor-pointer"
+              title="Bold"
+            >
+              <Bold className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => insertSyntax('*', '*')}
+              className="p-1.5 hover:bg-[#FFFFFF] text-[#585960] hover:text-[#111215] cursor-pointer"
+              title="Italic"
+            >
+              <Italic className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => insertSyntax('> ', '\n')}
+              className="p-1.5 hover:bg-[#FFFFFF] text-[#585960] hover:text-[#111215] cursor-pointer"
+              title="Blockquote"
+            >
+              <Quote className="w-4 h-4" />
+            </button>
+            <div className="w-[1px] h-4 bg-[#E4E4DC] mx-1" />
+            <button
+              type="button"
+              onClick={() => insertSyntax('```typescript\n', '\n```')}
+              className="p-1.5 hover:bg-[#FFFFFF] text-[#585960] hover:text-[#111215] cursor-pointer"
+              title="Code Block"
+            >
+              <Code className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => insertSyntax('* ', '\n')}
+              className="p-1.5 hover:bg-[#FFFFFF] text-[#585960] hover:text-[#111215] cursor-pointer"
+              title="Bullet List"
+            >
+              <List className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => insertSyntax('1. ', '\n')}
+              className="p-1.5 hover:bg-[#FFFFFF] text-[#585960] hover:text-[#111215] cursor-pointer"
+              title="Numbered List"
+            >
+              <ListOrdered className="w-4 h-4" />
+            </button>
+            <div className="w-[1px] h-4 bg-[#E4E4DC] mx-1" />
+            <button
+              type="button"
+              onClick={() => setMediaPickerOpen(true)}
+              className="p-1.5 hover:bg-[#FFFFFF] text-[#585960] hover:text-[#111215] cursor-pointer flex items-center gap-1"
+              title="Insert Image from Vault"
+            >
+              <ImageIcon className="w-4 h-4 text-[#C93B2B]" />
+              <span className="text-[10px] uppercase font-bold tracking-wider">Vault</span>
+            </button>
+
+            <span className="ml-auto text-[11px] font-editorial-mono text-[#8E8F96] pr-2">
+              {readingTimeEstimate}
+            </span>
+          </div>
+
+          <div>
+            <textarea
+              id="content-editor-textarea"
+              rows={22}
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              placeholder="Begin typing the body of the dispatch in markdown or formatted prose..."
+              className="w-full font-editorial-mono text-sm leading-relaxed p-4 bg-[#FBFBF9] border border-[#E4E4DC] text-[#111215] focus:outline-none focus:border-[#111215]"
+            />
+          </div>
+        </div>
+
+        <div className="lg:col-span-4 space-y-6">
+          <div className="bg-[#FFFFFF] border border-[#E4E4DC] p-5 space-y-4">
+            <h3 className="text-xs font-bold uppercase tracking-wider font-editorial-sans text-[#111215] pb-2 border-b border-[#EDEDE6]">
+              Article Coordinates
+            </h3>
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-[11px] font-editorial-mono uppercase tracking-wider text-[#8E8F96]">
+                  Permalink Slug
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setIsSlugManual(!isSlugManual)}
+                  className="text-[10px] text-[#C93B2B] hover:underline cursor-pointer"
+                >
+                  {isSlugManual ? 'Lock Auto' : 'Edit Slug'}
+                </button>
+              </div>
+              <div className="flex items-center bg-[#FBFBF9] border border-[#E4E4DC] px-2.5 py-1.5 text-xs font-editorial-mono">
+                <span className="text-[#8E8F96]">/blog/</span>
+                <input
+                  type="text"
+                  disabled={!isSlugManual}
+                  value={slug}
+                  onChange={(e) => setSlug(e.target.value)}
+                  className="w-full bg-transparent focus:outline-none text-[#111215] disabled:text-[#585960]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-editorial-mono uppercase tracking-wider text-[#8E8F96] mb-1">
+                Taxonomy Category
+              </label>
+              <select
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                className="w-full bg-[#FBFBF9] border border-[#E4E4DC] p-2 text-xs text-[#111215] focus:outline-none"
+              >
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-editorial-mono uppercase tracking-wider text-[#8E8F96] mb-1">
+                Taxonomy Tags
+              </label>
+              <div className="flex items-center gap-1.5 mb-2">
+                <input
+                  type="text"
+                  value={tagInput}
+                  onChange={(e) => setTagInput(e.target.value)}
+                  onKeyDown={handleAddTag}
+                  placeholder="Add tag and press Enter"
+                  className="flex-1 bg-[#FBFBF9] border border-[#E4E4DC] px-2 py-1 text-xs text-[#111215] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddTag}
+                  className="px-2.5 py-1 bg-[#111215] text-white text-xs uppercase tracking-wider cursor-pointer"
+                >
+                  Add
+                </button>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {tags.map((t) => (
+                  <span
+                    key={t}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#F4F4EE] border border-[#E4E4DC] text-[11px] font-editorial-mono text-[#111215]"
+                  >
+                    <span>#{t}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveTag(t)}
+                      className="text-[#8E8F96] hover:text-[#C93B2B] cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-[#EDEDE6] flex items-center justify-between">
+              <div>
+                <span className="block text-xs font-bold text-[#111215]">Feature on Home</span>
+                <span className="block text-[11px] text-[#8E8F96]">Promote as lead dispatch</span>
+              </div>
+              <input
+                type="checkbox"
+                checked={featured}
+                onChange={(e) => setFeatured(e.target.checked)}
+                className="w-4 h-4 accent-[#C93B2B] cursor-pointer"
+              />
+            </div>
+          </div>
+
+          <div className="bg-[#FFFFFF] border border-[#E4E4DC] p-5 space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-[#EDEDE6]">
+              <h3 className="text-xs font-bold uppercase tracking-wider font-editorial-sans text-[#111215]">
+                Cover Imagery
+              </h3>
+              <button
+                type="button"
+                onClick={() => setMediaPickerOpen(true)}
+                className="text-[10px] font-editorial-mono uppercase tracking-wider text-[#C93B2B] hover:underline cursor-pointer"
+              >
+                Vault Pick
+              </button>
+            </div>
+
+            <div className="border border-[#E4E4DC] overflow-hidden bg-[#FBFBF9] aspect-[16/10]">
+              <img
+                src={coverImage}
+                alt="Cover preview"
+                className="w-full h-full object-cover grayscale"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-editorial-mono uppercase text-[#8E8F96] mb-1">
+                Upload Cover to Cloudinary
+              </label>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  try {
+                    const uploaded = await uploadMediaFile(file);
+                    setCoverImage(uploaded.url);
+                    showToast({
+                      type: 'success',
+                      title: 'Cover Uploaded',
+                      message: 'Image uploaded to Cloudinary and applied as cover.',
+                    });
+                  } catch (err) {
+                    showToast({
+                      type: 'error',
+                      title: 'Upload Failed',
+                      message: err instanceof Error ? err.message : 'Cloudinary upload failed.',
+                    });
+                  }
+                }}
+                className="w-full bg-[#FBFBF9] border border-[#E4E4DC] p-1.5 text-xs text-[#111215] font-editorial-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-editorial-mono uppercase text-[#8E8F96] mb-1">
+                Image Source URL
+              </label>
+              <input
+                type="text"
+                value={coverImage}
+                onChange={(e) => setCoverImage(e.target.value)}
+                className="w-full bg-[#FBFBF9] border border-[#E4E4DC] p-1.5 text-xs text-[#111215] font-editorial-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-editorial-mono uppercase text-[#8E8F96] mb-1">
+                Archival Caption & Credit
+              </label>
+              <input
+                type="text"
+                value={coverCaption}
+                onChange={(e) => setCoverCaption(e.target.value)}
+                placeholder="e.g. Zurich Museum für Gestaltung archive"
+                className="w-full bg-[#FBFBF9] border border-[#E4E4DC] p-1.5 text-xs text-[#111215]"
+              />
+            </div>
+          </div>
+
+          <div className="bg-[#FFFFFF] border border-[#E4E4DC] p-5 space-y-4">
+            <h3 className="text-xs font-bold uppercase tracking-wider font-editorial-sans text-[#111215] pb-2 border-b border-[#EDEDE6]">
+              Search Engine Optimization
+            </h3>
+
+            <div>
+              <label className="block text-[10px] font-editorial-mono uppercase text-[#8E8F96] mb-1">
+                SERP Title
+              </label>
+              <input
+                type="text"
+                value={metaTitle}
+                onChange={(e) => setMetaTitle(e.target.value)}
+                placeholder={title || 'Article Title'}
+                className="w-full bg-[#FBFBF9] border border-[#E4E4DC] p-1.5 text-xs text-[#111215]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-editorial-mono uppercase text-[#8E8F96] mb-1">
+                Meta Description
+              </label>
+              <textarea
+                rows={3}
+                value={metaDescription}
+                onChange={(e) => setMetaDescription(e.target.value)}
+                placeholder={subtitle || 'Article Excerpt'}
+                className="w-full bg-[#FBFBF9] border border-[#E4E4DC] p-1.5 text-xs text-[#111215] resize-none"
+              />
+            </div>
+
+            <div className="pt-2 border-t border-[#EDEDE6]">
+              <span className="text-[10px] font-editorial-mono uppercase tracking-wider text-[#8E8F96] block mb-2">
+                Google Search Snippet Preview:
+              </span>
+              <div className="p-3 bg-[#FBFBF9] border border-[#E4E4DC] font-sans text-left space-y-1">
+                <div className="text-[11px] text-[#202124] flex items-center gap-1.5">
+                  <span className="w-3.5 h-3.5 rounded-full bg-[#C93B2B] text-[8px] text-white flex items-center justify-center font-bold">
+                    M
+                  </span>
+                  <span className="truncate">https://themargin.journal/blog/{slug || 'permalink'}</span>
+                </div>
+                <div className="text-sm text-[#1a0dab] font-medium truncate hover:underline cursor-pointer">
+                  {metaTitle || title || 'The Geometry of Restraint'} — {settings.authorName}
+                </div>
+                <div className="text-xs text-[#4d5156] line-clamp-2 leading-relaxed">
+                  {metaDescription || subtitle || 'A detailed analysis of software invariants and editorial craft...'}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {previewModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-[#111215]/80 flex flex-col justify-between overflow-y-auto animate-in fade-in"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="sticky top-0 z-10 bg-[#FFFFFF] border-b border-[#E4E4DC] px-6 py-4 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="px-2 py-0.5 bg-[#FDF2F0] text-[#C93B2B] text-xs font-semibold uppercase tracking-wider">
+                Live Simulation Preview
+              </span>
+              <span className="text-xs text-[#8E8F96]">Public reader perspective</span>
+            </div>
+            <button
+              onClick={() => setPreviewModalOpen(false)}
+              className="p-1.5 text-[#585960] hover:text-[#111215] bg-[#F4F4EE] cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <div className="max-w-4xl w-full mx-auto p-6 sm:p-12 bg-[#FBFBF9] my-6 border border-[#E4E4DC] shadow-2xl">
+            <h1 className="text-3xl sm:text-5xl font-bold font-editorial-serif text-[#111215] mb-4">
+              {title || 'Untitled Dispatch'}
+            </h1>
+            <p className="text-lg italic font-editorial-serif text-[#585960] mb-8">
+              {subtitle || 'No lead deck provided.'}
+            </p>
+            {coverImage && (
+              <img
+                src={coverImage}
+                alt="Preview"
+                className="w-full max-h-96 object-cover grayscale mb-8 border border-[#E4E4DC]"
+              />
+            )}
+            <ArticleContent content={content || 'Write some prose in the editor to see it formatted here.'} />
+          </div>
+
+          <div className="sticky bottom-0 bg-[#FFFFFF] border-t border-[#E4E4DC] px-6 py-3 flex justify-end">
+            <button
+              onClick={() => setPreviewModalOpen(false)}
+              className="px-4 py-2 bg-[#111215] text-white text-xs font-semibold uppercase tracking-wider cursor-pointer"
+            >
+              Close Preview
+            </button>
+          </div>
+        </div>
+      )}
+
+      {mediaPickerOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-[#111215]/80 flex items-center justify-center p-4 animate-in fade-in"
+          role="dialog"
+        >
+          <div className="bg-[#FFFFFF] border border-[#E4E4DC] max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl">
+            <div className="p-4 border-b border-[#E4E4DC] flex items-center justify-between">
+              <h3 className="text-sm font-bold font-editorial-sans uppercase tracking-wider text-[#111215]">
+                Select Asset from Vault
+              </h3>
+              <button
+                onClick={() => setMediaPickerOpen(false)}
+                className="text-[#8E8F96] hover:text-[#111215] p-1 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-3 flex-1">
+              {media.map((item) => (
+                <div
+                  key={item.id}
+                  onClick={() => {
+                    setCoverImage(item.url);
+                    setMediaPickerOpen(false);
+                    showToast({
+                      type: 'success',
+                      title: 'Asset Selected',
+                      message: `Set ${item.name} as cover visual.`,
+                    });
+                  }}
+                  className="group cursor-pointer border border-[#E4E4DC] hover:border-[#C93B2B] bg-[#FBFBF9] p-1.5 transition-all"
+                >
+                  <img
+                    src={item.url}
+                    alt={item.name}
+                    className="w-full aspect-[4/3] object-cover grayscale group-hover:grayscale-0"
+                  />
+                  <p className="mt-1.5 text-[11px] font-editorial-mono truncate text-[#585960]">
+                    {item.name}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div className="p-3 border-t border-[#E4E4DC] bg-[#FBFBF9] flex justify-end">
+              <button
+                type="button"
+                onClick={() => setMediaPickerOpen(false)}
+                className="px-3 py-1.5 bg-[#111215] text-white text-xs uppercase tracking-wider cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

@@ -1,0 +1,107 @@
+import { Router } from 'express';
+import { PostController } from '../controllers/PostController.js';
+import { authenticate, authorize } from '../middlewares/auth.middleware.js';
+import { uploadSingleImage } from '../middlewares/upload.middleware.js';
+import { validateRequest } from '../middlewares/validation.middleware.js';
+import { CategoryRepository } from '../repositories/CategoryRepository.js';
+import { PostRepository } from '../repositories/PostRepository.js';
+import { TagRepository } from '../repositories/TagRepository.js';
+import { CloudinaryService } from '../services/CloudinaryService.js';
+import { PostService } from '../services/PostService.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+import {
+  createPostSchema,
+  postIdParamSchema,
+  postQuerySchema,
+  postSlugParamSchema,
+  updatePostSchema,
+} from '../validators/post.validator.js';
+
+export function createPostRouter(): Router {
+  const router = Router();
+  const postRepository = new PostRepository();
+  const categoryRepository = new CategoryRepository();
+  const tagRepository = new TagRepository();
+  const cloudinaryService = new CloudinaryService();
+  const postService = new PostService(
+    postRepository,
+    categoryRepository,
+    tagRepository,
+    cloudinaryService,
+  );
+  const postController = new PostController(postService);
+
+  // Public Reader Endpoints (Published posts only)
+  router.get(
+    '/',
+    validateRequest(postQuerySchema),
+    asyncHandler(postController.getPublishedPosts),
+  );
+
+  router.get(
+    '/slug/:slug',
+    validateRequest(postSlugParamSchema),
+    asyncHandler(postController.getPublishedPostBySlug),
+  );
+
+  // Admin Management Endpoints
+  router.get(
+    '/admin/all',
+    authenticate,
+    authorize('ADMIN'),
+    validateRequest(postQuerySchema),
+    asyncHandler(postController.getAllPostsForAdmin),
+  );
+
+  router.get(
+    '/:id',
+    authenticate,
+    authorize('ADMIN'),
+    validateRequest(postIdParamSchema),
+    asyncHandler(postController.getPostByIdForAdmin),
+  );
+
+  router.post(
+    '/',
+    authenticate,
+    authorize('ADMIN'),
+    uploadSingleImage('coverImageFile'),
+    validateRequest(createPostSchema),
+    asyncHandler(postController.createPost),
+  );
+
+  router.patch(
+    '/:id',
+    authenticate,
+    authorize('ADMIN'),
+    uploadSingleImage('coverImageFile'),
+    validateRequest(updatePostSchema),
+    asyncHandler(postController.updatePost),
+  );
+
+  router.patch(
+    '/:id/publish',
+    authenticate,
+    authorize('ADMIN'),
+    validateRequest(postIdParamSchema),
+    asyncHandler(postController.publishPost),
+  );
+
+  router.patch(
+    '/:id/unpublish',
+    authenticate,
+    authorize('ADMIN'),
+    validateRequest(postIdParamSchema),
+    asyncHandler(postController.unpublishPost),
+  );
+
+  router.delete(
+    '/:id',
+    authenticate,
+    authorize('ADMIN'),
+    validateRequest(postIdParamSchema),
+    asyncHandler(postController.deletePost),
+  );
+
+  return router;
+}

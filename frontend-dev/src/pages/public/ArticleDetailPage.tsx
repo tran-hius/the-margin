@@ -1,0 +1,549 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import {
+  Clock,
+  Calendar,
+  Eye,
+  Copy,
+  Check,
+  ArrowLeft,
+  ArrowRight,
+  MessageSquare,
+  Send,
+  List,
+} from 'lucide-react';
+import { TwitterIcon, LinkedinIcon } from '../../components/common/BrandIcons';
+import { useBlog } from '../../context/BlogContext';
+import { useToast } from '../../context/ToastContext';
+import { useLanguage } from '../../context/LanguageContext';
+import { Breadcrumbs } from '../../components/common/Breadcrumbs';
+import { ArticleContent } from '../../components/common/ArticleContent';
+
+export const ArticleDetailPage: React.FC = () => {
+  const { slug } = useParams<{ slug: string }>();
+  const { posts, categories, comments, addComment, incrementViews, fetchPostBySlug } = useBlog();
+  const { showToast } = useToast();
+  const { language, t, locale } = useLanguage();
+
+  useEffect(() => {
+    if (slug) {
+      void fetchPostBySlug(slug);
+    }
+  }, [slug, language, fetchPostBySlug]);
+
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [commentName, setCommentName] = useState('');
+  const [commentEmail, setCommentEmail] = useState('');
+  const [commentContent, setCommentContent] = useState('');
+  const [isSubmittingComment, setIsSubmittingComment] = useState(false);
+  const [commentSuccess, setCommentSuccess] = useState(false);
+
+  // Find post by slug or ID
+  const post = useMemo(() => {
+    return posts.find((p) => p.slug === slug || p.id === slug);
+  }, [posts, slug]);
+
+  // Increment views on load
+  useEffect(() => {
+    if (post) {
+      incrementViews(post.id);
+    }
+  }, [post?.id, incrementViews]);
+
+  // Extract Table of Contents from content
+  const tableOfContents = useMemo(() => {
+    if (!post) return [];
+    const lines = post.content.split('\n');
+    const items: { id: string; title: string; level: number }[] = [];
+
+    lines.forEach((line) => {
+      if (line.startsWith('## ')) {
+        const title = line.replace('## ', '').trim();
+        const id = title.toLowerCase().replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-');
+        items.push({ id, title, level: 2 });
+      } else if (line.startsWith('### ')) {
+        const title = line.replace('### ', '').trim();
+        const id = title.toLowerCase().replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-');
+        items.push({ id, title, level: 3 });
+      }
+    });
+
+    return items;
+  }, [post?.content]);
+
+  // Filter approved comments for this post
+  const postComments = useMemo(() => {
+    if (!post) return [];
+    return comments.filter((c) => c.postId === post.id && c.status === 'approved');
+  }, [comments, post?.id]);
+
+  // Category info
+  const category = categories.find((c) => c.id === post?.categoryId);
+
+  // Previous & Next posts
+  const publishedPosts = useMemo(() => {
+    return posts.filter((p) => p.status === 'published');
+  }, [posts]);
+
+  const currentIndex = publishedPosts.findIndex((p) => p.id === post?.id);
+  const prevPost = currentIndex > 0 ? publishedPosts[currentIndex - 1] : null;
+  const nextPost = currentIndex >= 0 && currentIndex < publishedPosts.length - 1 ? publishedPosts[currentIndex + 1] : null;
+
+  // Related posts
+  const relatedPosts = useMemo(() => {
+    if (!post) return [];
+    return publishedPosts
+      .filter((p) => p.id !== post.id && (p.categoryId === post.categoryId || p.tags.some((t) => post.tags.includes(t))))
+      .slice(0, 3);
+  }, [publishedPosts, post]);
+
+  if (!post) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-20 text-center">
+        <span className="text-xs font-editorial-mono uppercase tracking-widest text-[#C93B2B]">
+          {t('article.notFoundBadge')}
+        </span>
+        <h1 className="text-3xl font-bold font-editorial-serif text-[#111215] mt-2 mb-4">
+          {t('article.notFoundTitle')}
+        </h1>
+        <p className="text-sm font-editorial-serif text-[#585960] mb-8">
+          {t('article.notFoundDesc')}
+        </p>
+        <Link
+          to="/blog"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-[#111215] text-[#FBFBF9] hover:bg-[#C93B2B] transition-colors text-xs font-semibold uppercase tracking-wider"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>{t('article.returnIndex')}</span>
+        </Link>
+      </div>
+    );
+  }
+
+  const handleCopyLink = () => {
+    navigator.clipboard.writeText(window.location.href);
+    setCopiedLink(true);
+    showToast({
+      type: 'success',
+      title: 'Permalink Copied',
+      message: 'Article link has been copied to your clipboard.',
+    });
+    setTimeout(() => setCopiedLink(false), 2500);
+  };
+
+  const handleCommentSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!commentName.trim() || !commentEmail.trim() || !commentContent.trim()) {
+      showToast({
+        type: 'error',
+        title: 'Incomplete Submission',
+        message: 'Please complete all fields before submitting your comment.',
+      });
+      return;
+    }
+
+    if (!commentEmail.includes('@')) {
+      showToast({
+        type: 'error',
+        title: 'Invalid Email',
+        message: 'Please enter a valid email address.',
+      });
+      return;
+    }
+
+    setIsSubmittingComment(true);
+    setTimeout(() => {
+      addComment({
+        postId: post.id,
+        authorName: commentName.trim(),
+        authorEmail: commentEmail.trim(),
+        content: commentContent.trim(),
+      });
+      setIsSubmittingComment(false);
+      setCommentSuccess(true);
+      setCommentName('');
+      setCommentEmail('');
+      setCommentContent('');
+      showToast({
+        type: 'success',
+        title: 'Comment Submitted',
+        message: 'Your commentary has been received and queued for editorial review.',
+      });
+    }, 400);
+  };
+
+  const formatDate = (isoStr: string) => {
+    if (!isoStr) return '';
+    const d = new Date(isoStr);
+    return d.toLocaleDateString(locale, {
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  };
+
+  return (
+    <article className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      <div className="mb-6">
+        <Breadcrumbs
+          items={[
+            { label: t('article.journal'), href: '/blog' },
+            { label: category?.name || 'Essays', href: `/blog?category=${category?.id}` },
+            { label: post.title },
+          ]}
+        />
+      </div>
+
+      <header className="border-b border-[#E4E4DC] pb-8 mb-8 max-w-4xl">
+        <div className="flex flex-wrap items-center gap-3 text-xs font-editorial-sans mb-4">
+          <Link
+            to={`/blog?category=${category?.id}`}
+            className="px-2.5 py-1 bg-[#FDF2F0] text-[#C93B2B] font-semibold uppercase tracking-wider text-[10px] border border-[#F2C5C0] hover:bg-[#C93B2B] hover:text-white transition-colors"
+          >
+            {category?.name || 'General'}
+          </Link>
+          <span className="text-[#8E8F96] font-editorial-mono text-[11px] flex items-center gap-1">
+            <Calendar className="w-3 h-3" />
+            {formatDate(post.publishedAt)}
+          </span>
+          <span className="text-[#8E8F96]">·</span>
+          <span className="text-[#8E8F96] font-editorial-mono text-[11px] flex items-center gap-1">
+            <Clock className="w-3 h-3" />
+            {post.readingTime}
+          </span>
+          <span className="text-[#8E8F96]">·</span>
+          <span className="text-[#8E8F96] font-editorial-mono text-[11px] flex items-center gap-1">
+            <Eye className="w-3 h-3" />
+            {post.views} {t('article.views')}
+          </span>
+        </div>
+
+        <h1 className="text-3xl sm:text-5xl lg:text-[3.5rem] font-bold font-editorial-serif text-[#111215] tracking-tight leading-[1.15]">
+          {post.title}
+        </h1>
+
+        <p className="mt-6 text-lg sm:text-2xl font-editorial-serif italic text-[#585960] leading-relaxed">
+          {post.subtitle}
+        </p>
+
+        <div className="mt-8 pt-6 border-t border-[#EDEDE6] flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <img
+              src={post.author.avatar}
+              alt={post.author.name}
+              className="w-10 h-10 rounded-full object-cover border border-[#E4E4DC]"
+            />
+            <div>
+              <span className="block text-sm font-bold font-editorial-sans text-[#111215]">
+                {post.author.name}
+              </span>
+              <span className="block text-xs font-editorial-mono text-[#8E8F96]">
+                {post.author.role}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleCopyLink}
+              className="p-2 border border-[#E4E4DC] hover:border-[#111215] text-[#585960] hover:text-[#111215] bg-[#FFFFFF] transition-colors cursor-pointer"
+              title="Copy permalink"
+            >
+              {copiedLink ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+            </button>
+            <a
+              href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(post.title)}&url=${encodeURIComponent(window.location.href)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="p-2 border border-[#E4E4DC] hover:border-[#111215] text-[#585960] hover:text-[#111215] bg-[#FFFFFF] transition-colors"
+              title="Share on X / Twitter"
+            >
+              <TwitterIcon className="w-4 h-4" />
+            </a>
+            <a
+              href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(window.location.href)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="p-2 border border-[#E4E4DC] hover:border-[#111215] text-[#585960] hover:text-[#111215] bg-[#FFFFFF] transition-colors"
+              title="Share on LinkedIn"
+            >
+              <LinkedinIcon className="w-4 h-4" />
+            </a>
+          </div>
+        </div>
+      </header>
+
+      <figure className="mb-12 border border-[#E4E4DC] overflow-hidden bg-[#FFFFFF]">
+        <img
+          src={post.coverImage}
+          alt={post.title}
+          className="w-full max-h-[560px] object-cover grayscale contrast-105"
+        />
+        {post.coverCaption && (
+          <figcaption className="p-3 text-xs font-editorial-mono text-[#8E8F96] border-t border-[#E4E4DC] bg-[#FFFFFF]">
+            {post.coverCaption}
+          </figcaption>
+        )}
+      </figure>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+        <div className="lg:col-span-8 max-w-[720px]">
+          <ArticleContent content={post.content} enableDropCap={true} />
+
+          <div className="mt-12 pt-6 border-t border-[#E4E4DC] flex flex-wrap items-center gap-2">
+            <span className="text-xs font-editorial-mono uppercase tracking-wider text-[#8E8F96] mr-2">
+              {t('article.categorizedUnder')}
+            </span>
+            {post.tags.map((tag) => (
+              <Link
+                key={tag}
+                to={`/blog?tag=${tag}`}
+                className="px-2 py-1 bg-[#F4F4EE] hover:bg-[#111215] hover:text-[#FBFBF9] text-xs font-editorial-mono text-[#585960] transition-colors"
+              >
+                #{tag}
+              </Link>
+            ))}
+          </div>
+
+          <div className="mt-12 pt-8 border-t border-[#E4E4DC] grid grid-cols-1 sm:grid-cols-2 gap-6">
+            {prevPost ? (
+              <Link
+                to={`/blog/${prevPost.slug}`}
+                className="p-5 border border-[#E4E4DC] hover:border-[#111215] bg-[#FFFFFF] transition-colors group block text-left"
+              >
+                <span className="text-[10px] font-editorial-mono uppercase tracking-widest text-[#8E8F96] flex items-center gap-1 mb-1">
+                  <ArrowLeft className="w-3 h-3 group-hover:-translate-x-1 transition-transform" />
+                  <span>{t('article.prevDispatch')}</span>
+                </span>
+                <h4 className="text-sm font-bold font-editorial-serif text-[#111215] group-hover:text-[#C93B2B] transition-colors line-clamp-2">
+                  {prevPost.title}
+                </h4>
+              </Link>
+            ) : (
+              <div className="p-5 border border-dashed border-[#E4E4DC] text-xs text-[#8E8F96] font-editorial-mono flex items-center">
+                {t('article.beginningArchive')}
+              </div>
+            )}
+
+            {nextPost ? (
+              <Link
+                to={`/blog/${nextPost.slug}`}
+                className="p-5 border border-[#E4E4DC] hover:border-[#111215] bg-[#FFFFFF] transition-colors group block text-left sm:text-right"
+              >
+                <span className="text-[10px] font-editorial-mono uppercase tracking-widest text-[#8E8F96] flex items-center justify-start sm:justify-end gap-1 mb-1">
+                  <span>{t('article.nextDispatch')}</span>
+                  <ArrowRight className="w-3 h-3 group-hover:translate-x-1 transition-transform" />
+                </span>
+                <h4 className="text-sm font-bold font-editorial-serif text-[#111215] group-hover:text-[#C93B2B] transition-colors line-clamp-2">
+                  {nextPost.title}
+                </h4>
+              </Link>
+            ) : (
+              <div className="p-5 border border-dashed border-[#E4E4DC] text-xs text-[#8E8F96] font-editorial-mono flex items-center justify-end">
+                {t('article.latestPublication')}
+              </div>
+            )}
+          </div>
+
+          <section className="mt-16 pt-12 border-t border-[#111215]" id="comments">
+            <div className="flex items-center justify-between mb-8">
+              <h3 className="text-xl font-bold font-editorial-serif text-[#111215] flex items-center gap-2">
+                <MessageSquare className="w-5 h-5 text-[#C93B2B]" />
+                <span>{t('article.correspondence')} ({postComments.length})</span>
+              </h3>
+              <span className="text-xs font-editorial-mono text-[#8E8F96]">
+                {t('article.moderated')}
+              </span>
+            </div>
+
+            {postComments.length > 0 ? (
+              <div className="space-y-6 mb-12">
+                {postComments.map((com) => (
+                  <div
+                    key={com.id}
+                    className="p-5 bg-[#FFFFFF] border border-[#E4E4DC] text-left space-y-3"
+                  >
+                    <div className="flex items-center justify-between text-xs">
+                      <div className="flex items-center gap-2.5">
+                        {com.authorAvatar ? (
+                          <img
+                            src={com.authorAvatar}
+                            alt={com.authorName}
+                            className="w-7 h-7 rounded-full object-cover border border-[#E4E4DC]"
+                          />
+                        ) : (
+                          <div className="w-7 h-7 bg-[#111215] text-white flex items-center justify-center font-bold font-editorial-mono text-xs">
+                            {com.authorName.charAt(0)}
+                          </div>
+                        )}
+                        <span className="font-bold text-[#111215] font-editorial-sans">
+                          {com.authorName}
+                        </span>
+                      </div>
+                      <span className="text-[#8E8F96] font-editorial-mono text-[11px]">
+                        {formatDate(com.createdAt)}
+                      </span>
+                    </div>
+                    <p className="text-sm font-editorial-serif text-[#27282D] leading-relaxed">
+                      {com.content}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm font-editorial-serif text-[#8E8F96] italic mb-8">
+                {t('article.noComments')}
+              </p>
+            )}
+
+            <div className="bg-[#FFFFFF] border border-[#E4E4DC] p-6 sm:p-8">
+              <h4 className="text-base font-bold font-editorial-sans uppercase tracking-wider text-[#111215] mb-2">
+                {t('article.contributeTitle')}
+              </h4>
+              <p className="text-xs font-editorial-serif text-[#585960] mb-6">
+                {t('article.contributeDesc')}
+              </p>
+
+              {commentSuccess && (
+                <div className="mb-6 p-4 bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">
+                  <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>
+                    {t('article.commentQueued')}
+                  </span>
+                </div>
+              )}
+
+              <form onSubmit={handleCommentSubmit} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[11px] font-editorial-sans uppercase tracking-wider font-semibold text-[#111215] mb-1">
+                      {t('article.fullName')}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={commentName}
+                      onChange={(e) => setCommentName(e.target.value)}
+                      placeholder="e.g. Marcus Thorne"
+                      className="w-full bg-[#FBFBF9] border border-[#E4E4DC] px-3 py-2 text-xs text-[#111215] focus:outline-none focus:border-[#111215]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-editorial-sans uppercase tracking-wider font-semibold text-[#111215] mb-1">
+                      {t('article.emailAddress')} <span className="text-[#8E8F96] font-normal">{t('article.neverPublished')}</span>
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={commentEmail}
+                      onChange={(e) => setCommentEmail(e.target.value)}
+                      placeholder="e.g. marcus@institution.ch"
+                      className="w-full bg-[#FBFBF9] border border-[#E4E4DC] px-3 py-2 text-xs text-[#111215] focus:outline-none focus:border-[#111215]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-editorial-sans uppercase tracking-wider font-semibold text-[#111215] mb-1">
+                    {t('article.yourCommentary')}
+                  </label>
+                  <textarea
+                    rows={4}
+                    required
+                    value={commentContent}
+                    onChange={(e) => setCommentContent(e.target.value)}
+                    placeholder={t('article.commentPlaceholder')}
+                    className="w-full bg-[#FBFBF9] border border-[#E4E4DC] p-3 text-xs sm:text-sm font-editorial-serif text-[#111215] focus:outline-none focus:border-[#111215]"
+                  />
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={isSubmittingComment}
+                    className="px-5 py-2.5 bg-[#111215] hover:bg-[#C93B2B] text-[#FBFBF9] text-xs font-semibold uppercase tracking-wider transition-colors inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    <span>{isSubmittingComment ? t('article.submitting') : t('article.submitComment')}</span>
+                    <Send className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </form>
+            </div>
+          </section>
+        </div>
+
+        <aside className="lg:col-span-4 space-y-8 sticky top-24">
+          {tableOfContents.length > 0 && (
+            <div className="bg-[#FFFFFF] border border-[#E4E4DC] p-5">
+              <div className="flex items-center gap-2 pb-3 mb-3 border-b border-[#E4E4DC] text-xs font-bold uppercase tracking-wider font-editorial-sans text-[#111215]">
+                <List className="w-4 h-4 text-[#C93B2B]" />
+                <span>{t('article.toc')}</span>
+              </div>
+              <nav className="space-y-2 text-xs font-editorial-sans">
+                {tableOfContents.map((item) => (
+                  <a
+                    key={item.id}
+                    href={`#${item.id}`}
+                    className={`block hover:text-[#C93B2B] transition-colors leading-relaxed ${
+                      item.level === 3 ? 'pl-4 text-[#8E8F96]' : 'text-[#585960] font-medium'
+                    }`}
+                  >
+                    {item.title}
+                  </a>
+                ))}
+              </nav>
+            </div>
+          )}
+
+          <div className="bg-[#FFFFFF] border border-[#E4E4DC] p-5">
+            <span className="text-[10px] font-editorial-mono uppercase tracking-widest text-[#8E8F96] block mb-2">
+              {t('article.aboutAuthor')}
+            </span>
+            <div className="flex items-center gap-3 mb-3">
+              <img
+                src={post.author.avatar}
+                alt={post.author.name}
+                className="w-10 h-10 rounded-full object-cover border border-[#E4E4DC]"
+              />
+              <div>
+                <span className="text-sm font-bold font-editorial-serif text-[#111215] block">
+                  {post.author.name}
+                </span>
+                <span className="text-xs text-[#8E8F96] font-editorial-mono">
+                  {post.author.role}
+                </span>
+              </div>
+            </div>
+            <p className="text-xs font-editorial-serif text-[#585960] leading-relaxed">
+              {post.author.bio}
+            </p>
+          </div>
+
+          {relatedPosts.length > 0 && (
+            <div className="bg-[#FFFFFF] border border-[#E4E4DC] p-5">
+              <span className="text-xs font-bold uppercase tracking-widest font-editorial-sans text-[#111215] block pb-3 mb-3 border-b border-[#E4E4DC]">
+                {t('article.relatedDispatches')}
+              </span>
+              <div className="space-y-4">
+                {relatedPosts.map((rel) => (
+                  <Link
+                    key={rel.id}
+                    to={`/blog/${rel.slug}`}
+                    className="block group"
+                  >
+                    <span className="text-[10px] font-editorial-mono text-[#8E8F96] block">
+                      {formatDate(rel.publishedAt)}
+                    </span>
+                    <h4 className="text-xs font-bold font-editorial-serif text-[#111215] group-hover:text-[#C93B2B] transition-colors leading-snug">
+                      {rel.title}
+                    </h4>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+        </aside>
+      </div>
+    </article>
+  );
+};

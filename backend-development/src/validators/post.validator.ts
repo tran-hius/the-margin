@@ -1,0 +1,100 @@
+import { z } from 'zod';
+
+const idArrayPreprocessor = (val: unknown): unknown => {
+  if (val === undefined || val === null || val === '') {
+    return undefined;
+  }
+  if (Array.isArray(val)) {
+    return val.map((item) => Number(item));
+  }
+  if (typeof val === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(val);
+      if (Array.isArray(parsed)) {
+        return parsed.map((item) => Number(item));
+      }
+    } catch {
+      return val
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map(Number);
+    }
+  }
+  return val;
+};
+
+export const postIdParamSchema = z.object({
+  params: z.object({
+    id: z.coerce.number().int().positive('Post ID must be a positive integer'),
+  }),
+});
+
+export const postSlugParamSchema = z.object({
+  params: z.object({
+    slug: z.string().trim().min(1, 'Post slug is required'),
+  }),
+});
+
+export const postQuerySchema = z.object({
+  query: z.object({
+    page: z.coerce.number().int().positive().default(1),
+    limit: z.coerce.number().int().positive().max(100).default(10),
+    status: z.enum(['DRAFT', 'PUBLISHED']).optional(),
+    search: z.string().trim().optional(),
+    categorySlug: z.string().trim().optional(),
+    categoryId: z.coerce.number().int().positive().optional(),
+    tagSlug: z.string().trim().optional(),
+    tagId: z.coerce.number().int().positive().optional(),
+    sortBy: z.enum(['created_at', 'published_at', 'title']).optional(),
+    sortOrder: z.enum(['ASC', 'DESC']).optional(),
+    lang: z.string().trim().optional(),
+  }),
+});
+
+export const createPostSchema = z.object({
+  body: z.object({
+    title: z.string().trim().min(1, 'Title is required').max(255),
+    slug: z.string().trim().min(1).max(255).optional(),
+    excerpt: z.string().trim().max(1000).nullable().optional(),
+    content: z.string().min(1, 'Content is required'),
+    coverImage: z.string().url('Invalid cover image URL').nullable().optional(),
+    coverImagePublicId: z.string().trim().max(255).nullable().optional(),
+    status: z.enum(['DRAFT', 'PUBLISHED']).default('DRAFT'),
+    categoryIds: z
+      .preprocess(
+        idArrayPreprocessor,
+        z.array(z.number().int().positive()).default([]),
+      )
+      .default([]),
+    tagIds: z
+      .preprocess(
+        idArrayPreprocessor,
+        z.array(z.number().int().positive()).default([]),
+      )
+      .default([]),
+  }),
+});
+
+export const updatePostSchema = z.object({
+  params: z.object({
+    id: z.coerce.number().int().positive('Post ID must be a positive integer'),
+  }),
+  body: z.object({
+    title: z.string().trim().min(1).max(255).optional(),
+    slug: z.string().trim().min(1).max(255).optional(),
+    excerpt: z.string().trim().max(1000).nullable().optional(),
+    content: z.string().min(1).optional(),
+    coverImage: z.string().url('Invalid cover image URL').nullable().optional(),
+    coverImagePublicId: z.string().trim().max(255).nullable().optional(),
+    status: z.enum(['DRAFT', 'PUBLISHED']).optional(),
+    categoryIds: z.preprocess(
+      idArrayPreprocessor,
+      z.array(z.number().int().positive()).optional(),
+    ),
+    tagIds: z.preprocess(
+      idArrayPreprocessor,
+      z.array(z.number().int().positive()).optional(),
+    ),
+  }),
+});
