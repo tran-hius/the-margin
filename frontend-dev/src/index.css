@@ -31,11 +31,87 @@ html {
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   scroll-behavior: smooth;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
+}
+
+/* Warm Sepia Editorial Mode */
+html[data-theme="sepia"],
+html[data-theme="sepia"] body {
+  background-color: #F4ECD8 !important;
+  color: #2C241B !important;
+}
+
+html[data-theme="sepia"] .bg-\[\#FBFBF9\],
+html[data-theme="sepia"] .bg-\[\#FBFBF9\]\/95 {
+  background-color: #F4ECD8 !important;
+}
+
+html[data-theme="sepia"] .bg-\[\#FFFFFF\] {
+  background-color: #FAF4E6 !important;
+}
+
+html[data-theme="sepia"] .bg-\[\#F4F4EE\],
+html[data-theme="sepia"] .bg-\[\#F4F4EE\]\/40 {
+  background-color: #EBE1C8 !important;
+}
+
+html[data-theme="sepia"] .text-\[\#111215\],
+html[data-theme="sepia"] .text-\[\#27282D\] {
+  color: #2C241B !important;
+}
+
+html[data-theme="sepia"] .text-\[\#585960\],
+html[data-theme="sepia"] .text-\[\#8E8F96\] {
+  color: #6B5D4D !important;
+}
+
+html[data-theme="sepia"] .border-\[\#E4E4DC\],
+html[data-theme="sepia"] .border-\[\#EDEDE6\],
+html[data-theme="sepia"] .divide-\[\#E4E4DC\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: #DFD3B8 !important;
+}
+
+/* Carbon Dark Editorial Mode */
+html[data-theme="dark"],
+html[data-theme="dark"] body {
+  background-color: #0E1014 !important;
+  color: #E6E6E1 !important;
+}
+
+html[data-theme="dark"] .bg-\[\#FBFBF9\],
+html[data-theme="dark"] .bg-\[\#FBFBF9\]\/95 {
+  background-color: #0E1014 !important;
+}
+
+html[data-theme="dark"] .bg-\[\#FFFFFF\] {
+  background-color: #16181E !important;
+}
+
+html[data-theme="dark"] .bg-\[\#F4F4EE\],
+html[data-theme="dark"] .bg-\[\#F4F4EE\]\/40 {
+  background-color: #1F222A !important;
+}
+
+html[data-theme="dark"] .text-\[\#111215\],
+html[data-theme="dark"] .text-\[\#27282D\] {
+  color: #ECECE7 !important;
+}
+
+html[data-theme="dark"] .text-\[\#585960\],
+html[data-theme="dark"] .text-\[\#8E8F96\] {
+  color: #9CA0AB !important;
+}
+
+html[data-theme="dark"] .border-\[\#E4E4DC\],
+html[data-theme="dark"] .border-\[\#EDEDE6\],
+html[data-theme="dark"] .border-\[\#111215\],
+html[data-theme="dark"] .divide-\[\#E4E4DC\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: #282C35 !important;
 }
 
 /* Custom scrollbars */
@@ -66,4 +142,14 @@ body {
 
 .font-editorial-mono {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* KaTeX math display adjustments */
+.katex-display {
+  margin: 1.5rem 0 !important;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-left: 2px solid #C93B2B;
+  background: rgba(244, 244, 238, 0.35);
 }

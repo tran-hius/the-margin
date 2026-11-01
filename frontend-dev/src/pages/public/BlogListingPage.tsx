@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Search, Clock, ChevronLeft, ChevronRight, X, ArrowUpRight } from 'lucide-react';
 import { useBlog } from '../../context/BlogContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { SeoHead } from '../../components/common/SeoHead';
 
 const ITEMS_PER_PAGE = 5;
 
@@ -112,6 +113,7 @@ export const BlogListingPage: React.FC = () => {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      <SeoHead title={t('blog.title')} description={t('blog.subtitle')} canonicalPath="/blog" />
       <div className="border-b border-[#111215] pb-6 mb-8">
         <span className="text-[10px] font-editorial-mono uppercase tracking-widest text-[#C93B2B] block mb-2">
           {t('blog.badge')}

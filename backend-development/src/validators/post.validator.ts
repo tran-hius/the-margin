@@ -61,6 +61,9 @@ export const createPostSchema = z.object({
     coverImage: z.string().url('Invalid cover image URL').nullable().optional(),
     coverImagePublicId: z.string().trim().max(255).nullable().optional(),
     status: z.enum(['DRAFT', 'PUBLISHED']).default('DRAFT'),
+    isFeatured: z.coerce.boolean().optional().default(false),
+    seriesName: z.string().trim().max(255).nullable().optional(),
+    seriesOrder: z.coerce.number().int().positive().nullable().optional(),
     categoryIds: z
       .preprocess(
         idArrayPreprocessor,
@@ -88,6 +91,9 @@ export const updatePostSchema = z.object({
     coverImage: z.string().url('Invalid cover image URL').nullable().optional(),
     coverImagePublicId: z.string().trim().max(255).nullable().optional(),
     status: z.enum(['DRAFT', 'PUBLISHED']).optional(),
+    isFeatured: z.boolean().optional(),
+    seriesName: z.string().trim().max(255).nullable().optional(),
+    seriesOrder: z.number().int().positive().nullable().optional(),
     categoryIds: z.preprocess(
       idArrayPreprocessor,
       z.array(z.number().int().positive()).optional(),
@@ -96,5 +102,16 @@ export const updatePostSchema = z.object({
       idArrayPreprocessor,
       z.array(z.number().int().positive()).optional(),
     ),
+  }),
+});
+
+export const createPostRevisionSchema = z.object({
+  params: z.object({
+    id: z.coerce.number().int().positive('Post ID must be a positive integer'),
+  }),
+  body: z.object({
+    title: z.string().trim().min(1, 'Title is required').max(255),
+    excerpt: z.string().trim().max(1000).nullable().optional(),
+    content: z.string().min(1, 'Content is required'),
   }),
 });

@@ -7,6 +7,32 @@ export interface IUploadedImageResult {
   bytes: number;
 }
 
+export interface IMediaAssetProps {
+  id: string;
+  publicId: string;
+  name: string;
+  url: string;
+  size: string;
+  dimensions: string;
+  mimeType: string;
+  bytes: number;
+  width: number;
+  height: number;
+  createdAt: Date;
+}
+
+export interface ICreateMediaAssetDto {
+  publicId?: string;
+  name: string;
+  url: string;
+  size?: string;
+  dimensions?: string;
+  mimeType?: string;
+  bytes?: number;
+  width?: number;
+  height?: number;
+}
+
 export interface IUploadImageOptions {
   folder?: string;
   publicId?: string;

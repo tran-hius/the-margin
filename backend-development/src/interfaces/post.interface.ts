@@ -2,6 +2,15 @@ import { PostStatus } from '../types/post.types.js';
 import { ICategoryProps } from './category.interface.js';
 import { ITagProps } from './tag.interface.js';
 
+export interface IPostRevisionProps {
+  id: number;
+  postId: number;
+  title: string;
+  excerpt: string | null;
+  content: string;
+  createdAt: Date;
+}
+
 export interface IPostProps {
   id: number;
   title: string;
@@ -11,6 +20,9 @@ export interface IPostProps {
   coverImage: string | null;
   coverImagePublicId: string | null;
   status: PostStatus;
+  isFeatured: boolean;
+  seriesName: string | null;
+  seriesOrder: number | null;
   publishedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -27,6 +39,9 @@ export interface ICreatePostDto {
   coverImagePublicId?: string | null;
   coverImageBuffer?: Buffer;
   status?: PostStatus;
+  isFeatured?: boolean;
+  seriesName?: string | null;
+  seriesOrder?: number | null;
   categoryIds?: number[];
   tagIds?: number[];
 }
@@ -40,6 +55,9 @@ export interface IUpdatePostDto {
   coverImagePublicId?: string | null;
   coverImageBuffer?: Buffer;
   status?: PostStatus;
+  isFeatured?: boolean;
+  seriesName?: string | null;
+  seriesOrder?: number | null;
   categoryIds?: number[];
   tagIds?: number[];
 }

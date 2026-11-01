@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Clock, Sparkles, ArrowUpRight } from 'lucide-react';
 import { useBlog } from '../../context/BlogContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { SeoHead } from '../../components/common/SeoHead';
 
 export const HomePage: React.FC = () => {
   const { posts, categories, settings } = useBlog();
@@ -29,6 +30,7 @@ export const HomePage: React.FC = () => {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      <SeoHead canonicalPath="/" />
       {/* Editorial Hero Statement */}
       <section className="border-b border-[#E4E4DC] pb-12 sm:pb-16 mb-12 sm:mb-16">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">

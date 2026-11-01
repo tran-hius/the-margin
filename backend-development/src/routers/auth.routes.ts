@@ -13,6 +13,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import {
   loginSchema,
   refreshTokenSchema,
+  updateCredentialsSchema,
 } from '../validators/auth.validator.js';
 
 export function createAuthRouter(): Router {
@@ -47,6 +48,14 @@ export function createAuthRouter(): Router {
     authenticate,
     authorize('ADMIN'),
     asyncHandler(authController.getProfile),
+  );
+
+  router.patch(
+    '/credentials',
+    authenticate,
+    authorize('ADMIN'),
+    validateRequest(updateCredentialsSchema),
+    asyncHandler(authController.updateCredentials),
   );
 
   return router;

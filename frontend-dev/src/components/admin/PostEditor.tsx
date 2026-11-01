@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Heading2,
@@ -7,10 +7,15 @@ import {
   Italic,
   Quote,
   Code,
+  Code2,
+  Sigma,
   List,
   ListOrdered,
   Image as ImageIcon,
   Eye,
+  Columns2,
+  PenLine,
+  History,
   Save,
   CheckCircle,
   ArrowLeft,
@@ -18,8 +23,13 @@ import {
 } from 'lucide-react';
 import { useBlog } from '../../context/BlogContext';
 import { useToast } from '../../context/ToastContext';
-import type { Post, PostStatus } from '../../types/blog';
+import { apiClient } from '../../services/apiClient';
+import type { Post, PostRevision, PostStatus } from '../../types/blog';
 import { ArticleContent } from '../common/ArticleContent';
+
+const AUTOSAVE_INTERVAL_MS = 30000;
+
+type EditorViewMode = 'write' | 'split' | 'preview';
 
 interface PostEditorProps {
   initialPost?: Post;
@@ -47,6 +57,10 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, mode }) => 
   const [tagInput, setTagInput] = useState('');
   const status = initialPost?.status || 'draft';
   const [featured, setFeatured] = useState<boolean>(initialPost?.featured || false);
+  const [seriesName, setSeriesName] = useState(initialPost?.seriesName || '');
+  const [seriesOrder, setSeriesOrder] = useState<string>(
+    initialPost?.seriesOrder !== undefined ? String(initialPost.seriesOrder) : '',
+  );
 
   // SEO states
   const [metaTitle, setMetaTitle] = useState(initialPost?.seo?.metaTitle || '');
@@ -56,6 +70,126 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, mode }) => 
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [viewMode, setViewMode] = useState<EditorViewMode>('split');
+  const [isUploadingInline, setIsUploadingInline] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [revisions, setRevisions] = useState<PostRevision[]>([]);
+  const [isLoadingRevisions, setIsLoadingRevisions] = useState(false);
+  const [lastAutosave, setLastAutosave] = useState<Date | null>(null);
+
+  const draftRef = useRef({ title, subtitle, content });
+  useEffect(() => {
+    draftRef.current = { title, subtitle, content };
+  }, [title, subtitle, content]);
+  const lastSavedSnapshotRef = useRef(
+    JSON.stringify({
+      title: initialPost?.title || '',
+      subtitle: initialPost?.subtitle || '',
+      content: initialPost?.content || '',
+    }),
+  );
+
+  const editablePostId =
+    mode === 'edit' && initialPost && !Number.isNaN(Number(initialPost.id))
+      ? initialPost.id
+      : null;
+
+  // Autosave a revision every 30 seconds when content changed
+  useEffect(() => {
+    if (!editablePostId) return;
+    const timer = window.setInterval(() => {
+      const draft = draftRef.current;
+      if (!draft.title.trim()) return;
+      const snapshot = JSON.stringify(draft);
+      if (snapshot === lastSavedSnapshotRef.current) return;
+      apiClient
+        .createPostRevision(editablePostId, {
+          title: draft.title,
+          excerpt: draft.subtitle || null,
+          content: draft.content,
+        })
+        .then(() => {
+          lastSavedSnapshotRef.current = snapshot;
+          setLastAutosave(new Date());
+        })
+        .catch(() => undefined);
+    }, AUTOSAVE_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [editablePostId]);
+
+  const openHistory = async () => {
+    if (!editablePostId) return;
+    setHistoryOpen(true);
+    setIsLoadingRevisions(true);
+    try {
+      setRevisions(await apiClient.getPostRevisions(editablePostId));
+    } catch {
+      setRevisions([]);
+    } finally {
+      setIsLoadingRevisions(false);
+    }
+  };
+
+  const restoreRevision = (rev: PostRevision) => {
+    setTitle(rev.title);
+    setSubtitle(rev.excerpt || '');
+    setContent(rev.content);
+    setHistoryOpen(false);
+    showToast({
+      type: 'success',
+      title: 'Revision Restored',
+      message: 'Remember to save the draft to keep this version.',
+    });
+  };
+
+  const insertTextAtCursor = (text: string) => {
+    const textarea = document.getElementById('content-editor-textarea') as HTMLTextAreaElement | null;
+    const start = textarea?.selectionStart ?? content.length;
+    const end = textarea?.selectionEnd ?? content.length;
+    setContent((prev) => prev.substring(0, start) + text + prev.substring(end));
+  };
+
+  const uploadAndInsertImages = async (files: File[]) => {
+    const images = files.filter((f) => f.type.startsWith('image/'));
+    if (images.length === 0) return;
+    setIsUploadingInline(true);
+    try {
+      for (const file of images) {
+        const uploaded = await uploadMediaFile(file);
+        const alt = file.name.replace(/\.[^.]+$/, '') || 'image';
+        insertTextAtCursor(`\n![${alt}](${uploaded.url})\n`);
+      }
+      showToast({
+        type: 'success',
+        title: 'Image Uploaded',
+        message: 'Image uploaded to Cloudinary and inserted into the article.',
+      });
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Upload Failed',
+        message: err instanceof Error ? err.message : 'Cloudinary upload failed.',
+      });
+    } finally {
+      setIsUploadingInline(false);
+    }
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const files = Array.from(e.clipboardData.files);
+    if (files.some((f) => f.type.startsWith('image/'))) {
+      e.preventDefault();
+      void uploadAndInsertImages(files);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLTextAreaElement>) => {
+    const files = Array.from(e.dataTransfer.files);
+    if (files.some((f) => f.type.startsWith('image/'))) {
+      e.preventDefault();
+      void uploadAndInsertImages(files);
+    }
+  };
 
   // Auto slug generation from title
   useEffect(() => {
@@ -149,6 +283,11 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, mode }) => 
       status: intendedStatus,
       readingTime: readingTimeEstimate,
       featured,
+      seriesName: seriesName.trim() || undefined,
+      seriesOrder:
+        seriesName.trim() && seriesOrder !== '' && !Number.isNaN(Number(seriesOrder))
+          ? Number(seriesOrder)
+          : undefined,
       seo: {
         metaTitle: metaTitle.trim() || title.trim(),
         metaDescription: metaDescription.trim() || subtitle.trim(),
@@ -190,6 +329,23 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, mode }) => 
         </button>
 
         <div className="flex items-center gap-2">
+          {editablePostId && (
+            <>
+              <span className="hidden md:inline text-[10px] font-editorial-mono text-[#8E8F96]">
+                {lastAutosave
+                  ? `Autosaved ${lastAutosave.toLocaleTimeString()}`
+                  : 'Autosave every 30s'}
+              </span>
+              <button
+                type="button"
+                onClick={() => void openHistory()}
+                className="px-3.5 py-1.5 bg-[#FFFFFF] border border-[#E4E4DC] hover:border-[#111215] text-[#111215] text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+              >
+                <History className="w-3.5 h-3.5" />
+                <span>History</span>
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={() => setPreviewModalOpen(true)}
@@ -288,6 +444,22 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, mode }) => 
             <div className="w-[1px] h-4 bg-[#E4E4DC] mx-1" />
             <button
               type="button"
+              onClick={() => insertSyntax('`', '`')}
+              className="p-1.5 hover:bg-[#FFFFFF] text-[#585960] hover:text-[#111215] cursor-pointer"
+              title="Inline Code"
+            >
+              <Code2 className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => insertSyntax('$', '$')}
+              className="p-1.5 hover:bg-[#FFFFFF] text-[#585960] hover:text-[#111215] cursor-pointer"
+              title="Inline Math (KaTeX)"
+            >
+              <Sigma className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
               onClick={() => insertSyntax('```typescript\n', '\n```')}
               className="p-1.5 hover:bg-[#FFFFFF] text-[#585960] hover:text-[#111215] cursor-pointer"
               title="Code Block"
@@ -321,20 +493,58 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, mode }) => 
               <span className="text-[10px] uppercase font-bold tracking-wider">Vault</span>
             </button>
 
-            <span className="ml-auto text-[11px] font-editorial-mono text-[#8E8F96] pr-2">
-              {readingTimeEstimate}
+            <span className="ml-auto flex items-center gap-1 pr-1">
+              {([
+                ['write', PenLine, 'Write'],
+                ['split', Columns2, 'Split'],
+                ['preview', Eye, 'Preview'],
+              ] as const).map(([key, Icon, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setViewMode(key)}
+                  title={label}
+                  className={`p-1.5 cursor-pointer ${
+                    viewMode === key
+                      ? 'bg-[#111215] text-white'
+                      : 'text-[#585960] hover:bg-[#FFFFFF] hover:text-[#111215]'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                </button>
+              ))}
+            </span>
+            <span className="text-[11px] font-editorial-mono text-[#8E8F96] pr-2">
+              {isUploadingInline ? 'Uploading image…' : readingTimeEstimate}
             </span>
           </div>
 
-          <div>
-            <textarea
-              id="content-editor-textarea"
-              rows={22}
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder="Begin typing the body of the dispatch in markdown or formatted prose..."
-              className="w-full font-editorial-mono text-sm leading-relaxed p-4 bg-[#FBFBF9] border border-[#E4E4DC] text-[#111215] focus:outline-none focus:border-[#111215]"
-            />
+          <div
+            className={`grid gap-4 ${
+              viewMode === 'split' ? 'grid-cols-1 xl:grid-cols-2' : 'grid-cols-1'
+            }`}
+          >
+            {viewMode !== 'preview' && (
+              <textarea
+                id="content-editor-textarea"
+                rows={22}
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                onPaste={handlePaste}
+                onDrop={handleDrop}
+                onDragOver={(e) => e.preventDefault()}
+                placeholder="Write markdown here. Paste or drag-and-drop images to upload them to Cloudinary…"
+                className="w-full font-editorial-mono text-sm leading-relaxed p-4 bg-[#FBFBF9] border border-[#E4E4DC] text-[#111215] focus:outline-none focus:border-[#111215]"
+              />
+            )}
+            {viewMode !== 'write' && (
+              <div className="border border-[#E4E4DC] bg-[#FBFBF9] p-4 overflow-y-auto max-h-[640px] min-h-[200px]">
+                <ArticleContent
+                  content={content || '*Live preview appears here as you type.*'}
+                  enableDropCap={false}
+                />
+              </div>
+            )}
           </div>
         </div>
 
@@ -437,6 +647,28 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, mode }) => 
                 checked={featured}
                 onChange={(e) => setFeatured(e.target.checked)}
                 className="w-4 h-4 accent-[#C93B2B] cursor-pointer"
+              />
+            </div>
+
+            <div className="pt-2 border-t border-[#EDEDE6] space-y-2">
+              <label className="block text-[11px] font-editorial-mono uppercase tracking-wider text-[#8E8F96]">
+                Article Series (optional)
+              </label>
+              <input
+                type="text"
+                value={seriesName}
+                onChange={(e) => setSeriesName(e.target.value)}
+                placeholder="Series name, e.g. Clean Architecture"
+                className="w-full bg-[#FBFBF9] border border-[#E4E4DC] px-2 py-1.5 text-xs text-[#111215] focus:outline-none"
+              />
+              <input
+                type="number"
+                min={1}
+                value={seriesOrder}
+                onChange={(e) => setSeriesOrder(e.target.value)}
+                placeholder="Part number (1, 2, 3…)"
+                disabled={!seriesName.trim()}
+                className="w-full bg-[#FBFBF9] border border-[#E4E4DC] px-2 py-1.5 text-xs text-[#111215] focus:outline-none disabled:opacity-50"
               />
             </div>
           </div>
@@ -618,6 +850,57 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, mode }) => 
             >
               Close Preview
             </button>
+          </div>
+        </div>
+      )}
+
+      {historyOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-[#111215]/80 flex items-center justify-center p-4"
+          role="dialog"
+        >
+          <div className="bg-[#FFFFFF] border border-[#E4E4DC] max-w-xl w-full max-h-[80vh] flex flex-col shadow-2xl">
+            <div className="p-4 border-b border-[#E4E4DC] flex items-center justify-between">
+              <h3 className="text-sm font-bold font-editorial-sans uppercase tracking-wider text-[#111215]">
+                Revision History
+              </h3>
+              <button
+                type="button"
+                onClick={() => setHistoryOpen(false)}
+                className="text-[#8E8F96] hover:text-[#111215] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="overflow-y-auto divide-y divide-[#EDEDE6]">
+              {isLoadingRevisions && (
+                <p className="p-4 text-xs text-[#8E8F96] font-editorial-mono">Loading…</p>
+              )}
+              {!isLoadingRevisions && revisions.length === 0 && (
+                <p className="p-4 text-xs text-[#8E8F96] font-editorial-mono">
+                  No revisions saved yet. Autosave runs every 30 seconds while you edit.
+                </p>
+              )}
+              {revisions.map((rev) => (
+                <div key={rev.id} className="p-4 flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold font-editorial-serif text-[#111215] truncate">
+                      {rev.title}
+                    </p>
+                    <p className="text-[11px] font-editorial-mono text-[#8E8F96]">
+                      {new Date(rev.createdAt).toLocaleString()} · {rev.content.length} chars
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => restoreRevision(rev)}
+                    className="shrink-0 px-2.5 py-1 bg-[#111215] hover:bg-[#C93B2B] text-white text-[11px] uppercase tracking-wider cursor-pointer"
+                  >
+                    Restore
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}

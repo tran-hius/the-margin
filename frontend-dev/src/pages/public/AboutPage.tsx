@@ -4,6 +4,7 @@ import { ArrowUpRight, MapPin, BookOpen, Terminal, Edit3 } from 'lucide-react';
 import { GithubIcon, TwitterIcon, LinkedinIcon } from '../../components/common/BrandIcons';
 import { useBlog } from '../../context/BlogContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { SeoHead } from '../../components/common/SeoHead';
 
 export const AboutPage: React.FC = () => {
   const { settings, isAuthenticated } = useBlog();
@@ -25,6 +26,12 @@ export const AboutPage: React.FC = () => {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      <SeoHead
+        title={isVi ? `Về ${settings.authorName}` : `About ${settings.authorName}`}
+        description={about?.subtitle}
+        ogImage={settings.authorAvatar}
+        canonicalPath="/about"
+      />
       <div className="border-b border-[#111215] pb-6 mb-12 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <span className="text-[10px] font-editorial-mono uppercase tracking-widest text-[#C93B2B] block mb-2">

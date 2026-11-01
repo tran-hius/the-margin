@@ -1,14 +1,55 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Search, Menu, X, Globe } from 'lucide-react';
+import { Search, Menu, X, Globe, Sun, BookOpen, Moon, Rss } from 'lucide-react';
 import { useBlog } from '../../context/BlogContext';
 import { useLanguage } from '../../context/LanguageContext';
+
+export type EditorialTheme = 'light' | 'sepia' | 'dark';
+
+const THEME_STORAGE_KEY = 'vibe_blog_editorial_theme_v1';
 
 export const Header: React.FC = () => {
   const { settings } = useBlog();
   const { language, toggleLanguage, t } = useLanguage();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [theme, setTheme] = useState<EditorialTheme>(() => {
+    try {
+      const saved = localStorage.getItem(THEME_STORAGE_KEY);
+      if (saved === 'light' || saved === 'sepia' || saved === 'dark') {
+        return saved;
+      }
+    } catch {
+      // ignore
+    }
+    return 'light';
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
+
+  const cycleTheme = () => {
+    setTheme((prev) =>
+      prev === 'light' ? 'sepia' : prev === 'sepia' ? 'dark' : 'light',
+    );
+  };
+
+  const themeLabel =
+    theme === 'light'
+      ? language === 'vi'
+        ? 'Giấy Sáng'
+        : 'Paper'
+      : theme === 'sepia'
+        ? 'Sepia'
+        : language === 'vi'
+          ? 'Tối'
+          : 'Dark';
 
   const navLinks = [
     { label: t('nav.journal'), href: '/blog' },
@@ -42,7 +83,7 @@ export const Header: React.FC = () => {
           </div>
 
           {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center space-x-6 text-xs font-semibold uppercase tracking-widest font-editorial-sans">
+          <nav className="hidden md:flex items-center space-x-5 text-xs font-semibold uppercase tracking-widest font-editorial-sans">
             {navLinks.map((link) => {
               const active = isActive(link.href);
               return (
@@ -73,6 +114,35 @@ export const Header: React.FC = () => {
               <Search className="w-4 h-4" />
             </Link>
 
+            {/* RSS Feed Link */}
+            <a
+              href="/rss.xml"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#585960] hover:text-[#C93B2B] p-1 transition-colors"
+              title="RSS Feed (/rss.xml)"
+              aria-label="RSS Feed"
+            >
+              <Rss className="w-4 h-4" />
+            </a>
+
+            {/* Reading Theme Switcher (Paper / Sepia / Carbon Dark) */}
+            <button
+              type="button"
+              onClick={cycleTheme}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-editorial-mono font-bold uppercase tracking-wider text-[#111215] bg-[#FFFFFF] hover:border-[#111215] border border-[#E4E4DC] transition-colors cursor-pointer"
+              title={
+                language === 'vi'
+                  ? 'Đổi giao diện đọc: Giấy Sáng / Sepia / Tối'
+                  : 'Switch reading mode: Paper / Sepia / Dark'
+              }
+            >
+              {theme === 'light' && <Sun className="w-3.5 h-3.5 text-[#C93B2B]" />}
+              {theme === 'sepia' && <BookOpen className="w-3.5 h-3.5 text-[#C93B2B]" />}
+              {theme === 'dark' && <Moon className="w-3.5 h-3.5 text-[#C93B2B]" />}
+              <span>{themeLabel}</span>
+            </button>
+
             {/* Language Switcher (VI / EN) */}
             <button
               type="button"
@@ -87,6 +157,16 @@ export const Header: React.FC = () => {
 
           {/* Mobile Menu Button */}
           <div className="flex md:hidden items-center gap-2">
+            <button
+              type="button"
+              onClick={cycleTheme}
+              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-editorial-mono font-bold uppercase border border-[#E4E4DC] bg-[#FFFFFF] text-[#111215]"
+              aria-label="Toggle reading theme"
+            >
+              {theme === 'light' && <Sun className="w-3 h-3 text-[#C93B2B]" />}
+              {theme === 'sepia' && <BookOpen className="w-3 h-3 text-[#C93B2B]" />}
+              {theme === 'dark' && <Moon className="w-3 h-3 text-[#C93B2B]" />}
+            </button>
             <button
               type="button"
               onClick={toggleLanguage}
@@ -133,6 +213,15 @@ export const Header: React.FC = () => {
               <span className="text-xs text-[#8E8F96] font-editorial-mono">
                 Zurich · San Francisco
               </span>
+              <a
+                href="/rss.xml"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-editorial-mono text-[#C93B2B]"
+              >
+                <Rss className="w-3.5 h-3.5" />
+                <span>RSS XML</span>
+              </a>
             </div>
           </div>
         </div>

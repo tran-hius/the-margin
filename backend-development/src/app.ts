@@ -10,6 +10,7 @@ import { localizationMiddleware } from './middlewares/localization.middleware.js
 import { notFoundMiddleware } from './middlewares/not-found.middleware.js';
 import { generalRateLimiter } from './middlewares/rate-limit.middleware.js';
 import { RedisClient } from './redis/RedisClient.js';
+import { createSyndicationRouter } from './routers/syndication.routes.js';
 import { createApiRouter } from './routes/index.js';
 import { ApiResponse } from './utils/ApiResponse.js';
 import { logger } from './utils/Logger.js';
@@ -84,6 +85,7 @@ export class App {
       );
     });
 
+    this.app.use('/', createSyndicationRouter());
     this.app.use(appConfig.apiPrefix, createApiRouter());
   }
 

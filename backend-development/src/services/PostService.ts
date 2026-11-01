@@ -1,6 +1,7 @@
 import {
   ICreatePostDto,
   IPostProps,
+  IPostRevisionProps,
   IUpdatePostDto,
 } from '../interfaces/post.interface.js';
 import { IImageStorageService } from '../interfaces/upload.interface.js';
@@ -163,6 +164,9 @@ export class PostService {
       coverImage,
       coverImagePublicId,
       status,
+      isFeatured: Boolean(dto.isFeatured),
+      seriesName: dto.seriesName?.trim() || null,
+      seriesOrder: dto.seriesOrder ?? null,
       publishedAt,
       categoryIds: dto.categoryIds ?? [],
       tagIds: dto.tagIds ?? [],
@@ -182,8 +186,6 @@ export class PostService {
     }
 
     const title = dto.title !== undefined ? dto.title.trim() : existing.title;
-
-    // Requirement 7.2: When updating title, do NOT automatically change slug unless Admin explicitly requests it
     const slug =
       dto.slug !== undefined ? SlugUtil.generate(dto.slug) : existing.slug;
 
@@ -217,7 +219,6 @@ export class PostService {
       coverImagePublicId = null;
     }
 
-    // If old post had a Cloudinary image that was replaced or cleared, delete the old asset from Cloudinary
     if (
       existing.coverImagePublicId &&
       existing.coverImagePublicId !== coverImagePublicId
@@ -233,14 +234,43 @@ export class PostService {
       publishedAt = null;
     }
 
+    const nextExcerpt =
+      dto.excerpt !== undefined ? dto.excerpt : existing.excerpt;
+    const nextContent =
+      dto.content !== undefined ? dto.content : existing.content;
+    const nextIsFeatured =
+      dto.isFeatured !== undefined ? dto.isFeatured : existing.isFeatured;
+    const nextSeriesName =
+      dto.seriesName !== undefined
+        ? dto.seriesName?.trim() || null
+        : existing.seriesName;
+    const nextSeriesOrder =
+      dto.seriesOrder !== undefined ? dto.seriesOrder : existing.seriesOrder;
+
+    // Save a revision snapshot when content/title/excerpt changes
+    if (
+      title !== existing.title ||
+      nextContent !== existing.content ||
+      nextExcerpt !== existing.excerpt
+    ) {
+      await this.postRepository.createRevision(id, {
+        title,
+        excerpt: nextExcerpt,
+        content: nextContent,
+      });
+    }
+
     const updated = await this.postRepository.update(id, {
       title,
       slug,
-      excerpt: dto.excerpt !== undefined ? dto.excerpt : existing.excerpt,
-      content: dto.content !== undefined ? dto.content : existing.content,
+      excerpt: nextExcerpt,
+      content: nextContent,
       coverImage,
       coverImagePublicId,
       status,
+      isFeatured: nextIsFeatured,
+      seriesName: nextSeriesName,
+      seriesOrder: nextSeriesOrder,
       publishedAt,
       categoryIds: dto.categoryIds,
       tagIds: dto.tagIds,
@@ -256,6 +286,29 @@ export class PostService {
     }
 
     return updated.toJSON();
+  }
+
+  public async getPostRevisions(postId: number): Promise<IPostRevisionProps[]> {
+    const existing = await this.postRepository.findById(postId);
+    if (!existing) {
+      throw AppError.notFound('Post not found');
+    }
+    return this.postRepository.getRevisions(postId);
+  }
+
+  public async createPostRevision(
+    postId: number,
+    data: { title: string; excerpt?: string | null; content: string },
+  ): Promise<IPostRevisionProps> {
+    const existing = await this.postRepository.findById(postId);
+    if (!existing) {
+      throw AppError.notFound('Post not found');
+    }
+    return this.postRepository.createRevision(postId, {
+      title: data.title.trim(),
+      excerpt: data.excerpt ?? null,
+      content: data.content,
+    });
   }
 
   public async publishPost(id: number): Promise<IPostProps> {

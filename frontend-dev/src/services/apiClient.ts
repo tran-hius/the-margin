@@ -1,5 +1,5 @@
 import { API_CONFIG } from '../config/api.config';
-import type { BlogSettings } from '../types/blog';
+import type { BlogSettings, PostRevision } from '../types/blog';
 
 export interface BackendSiteSettings extends BlogSettings {
   updatedAt?: string;
@@ -52,6 +52,9 @@ export interface BackendPost {
   coverImage: string | null;
   coverImagePublicId: string | null;
   status: 'DRAFT' | 'PUBLISHED';
+  isFeatured?: boolean;
+  seriesName?: string | null;
+  seriesOrder?: number | null;
   publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -86,12 +89,32 @@ export interface BackendLoginResult {
 }
 
 export interface BackendUploadedImage {
+  id?: string;
+  name?: string;
   url: string;
   publicId: string;
   width: number;
   height: number;
   format: string;
   bytes: number;
+  size?: string;
+  dimensions?: string;
+  mimeType?: string;
+  createdAt?: string;
+}
+
+export interface BackendMediaAsset {
+  id: string;
+  publicId: string;
+  name: string;
+  url: string;
+  size: string;
+  dimensions: string;
+  mimeType: string;
+  bytes: number;
+  width: number;
+  height: number;
+  createdAt: string;
 }
 
 const AUTH_SESSION_STORAGE_KEY = 'vibe_blog_auth_session_v1';
@@ -344,6 +367,21 @@ class ApiClient {
     return res.data;
   }
 
+  public async updateAdminCredentials(data: {
+    currentPassword: string;
+    email?: string;
+    newPassword?: string;
+  }): Promise<BackendAdminProfile> {
+    const res = await this.request<BackendAdminProfile>(
+      API_CONFIG.endpoints.auth.credentials,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      },
+    );
+    return res.data;
+  }
+
   // --- Categories API ---
   public async getCategories(): Promise<BackendCategory[]> {
     const res = await this.request<BackendCategory[]>(
@@ -509,6 +547,9 @@ class ApiClient {
     content: string;
     coverImage?: string | null;
     status: 'DRAFT' | 'PUBLISHED';
+    isFeatured?: boolean;
+    seriesName?: string | null;
+    seriesOrder?: number | null;
     categoryIds: number[];
     tagIds: number[];
   }): Promise<BackendPost> {
@@ -531,6 +572,9 @@ class ApiClient {
       content?: string;
       coverImage?: string | null;
       status?: 'DRAFT' | 'PUBLISHED';
+      isFeatured?: boolean;
+      seriesName?: string | null;
+      seriesOrder?: number | null;
       categoryIds?: number[];
       tagIds?: number[];
     },
@@ -567,10 +611,67 @@ class ApiClient {
     });
   }
 
-  // --- Uploads (Cloudinary) API ---
-  public async uploadImage(file: File): Promise<BackendUploadedImage> {
+  // --- Post Revisions API ---
+  public async getPostRevisions(
+    postId: string | number,
+  ): Promise<PostRevision[]> {
+    const res = await this.request<PostRevision[]>(
+      API_CONFIG.endpoints.posts.revisions(postId),
+      { method: 'GET' },
+    );
+    return res.data;
+  }
+
+  public async createPostRevision(
+    postId: string | number,
+    data: { title: string; excerpt?: string | null; content: string },
+  ): Promise<PostRevision> {
+    const res = await this.request<PostRevision>(
+      API_CONFIG.endpoints.posts.revisions(postId),
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      },
+    );
+    return res.data;
+  }
+
+  // --- Uploads & Media Vault API ---
+  public async getMediaAssets(): Promise<BackendMediaAsset[]> {
+    const res = await this.request<BackendMediaAsset[]>(
+      API_CONFIG.endpoints.uploads.base,
+      { method: 'GET' },
+    );
+    return res.data;
+  }
+
+  public async createMediaAsset(data: {
+    name: string;
+    url: string;
+    publicId?: string;
+    size?: string;
+    dimensions?: string;
+    mimeType?: string;
+  }): Promise<BackendMediaAsset> {
+    const res = await this.request<BackendMediaAsset>(
+      API_CONFIG.endpoints.uploads.base,
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      },
+    );
+    return res.data;
+  }
+
+  public async uploadImage(
+    file: File,
+    customName?: string,
+  ): Promise<BackendUploadedImage> {
     const formData = new FormData();
     formData.append('image', file);
+    if (customName) {
+      formData.append('name', customName);
+    }
 
     const res = await this.request<BackendUploadedImage>(
       API_CONFIG.endpoints.uploads.image,

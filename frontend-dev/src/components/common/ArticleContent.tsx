@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
+import rehypeHighlight from 'rehype-highlight';
+import 'katex/dist/katex.min.css';
+import 'highlight.js/styles/github-dark.css';
 import { Check, Copy } from 'lucide-react';
 
 export interface ArticleContentProps {
@@ -34,9 +39,16 @@ export function slugifyHeading(text: string): string {
 interface CodeBlockProps {
   language: string;
   codeText: string;
+  className?: string;
+  children: React.ReactNode;
 }
 
-const EditorialCodeBlock: React.FC<CodeBlockProps> = ({ language, codeText }) => {
+const EditorialCodeBlock: React.FC<CodeBlockProps> = ({
+  language,
+  codeText,
+  className,
+  children,
+}) => {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = () => {
@@ -68,8 +80,10 @@ const EditorialCodeBlock: React.FC<CodeBlockProps> = ({ language, codeText }) =>
           )}
         </button>
       </div>
-      <pre className="p-4 sm:p-5 overflow-x-auto font-editorial-mono leading-relaxed text-xs sm:text-[13px] text-[#F3F4F6] m-0">
-        <code>{codeText}</code>
+      <pre className="p-4 sm:p-5 overflow-x-auto font-editorial-mono leading-relaxed text-xs sm:text-[13px] text-[#F3F4F6] m-0 bg-[#111215]">
+        <code className={`${className || ''} !bg-transparent !p-0`}>
+          {children}
+        </code>
       </pre>
     </div>
   );
@@ -230,7 +244,7 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
     pre: ({ children }) => <>{children}</>,
 
     code: ({ className, children, node }) => {
-      const rawCode = String(children).replace(/\n$/, '');
+      const rawCode = extractTextFromChildren(children).replace(/\n$/, '');
       const languageMatch = /language-([\w-]+)/.exec(className || '');
       const isMultiLine =
         rawCode.includes('\n') ||
@@ -242,7 +256,15 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
 
       if (isMultiLine) {
         const lang = languageMatch?.[1] || 'text';
-        return <EditorialCodeBlock language={lang} codeText={rawCode} />;
+        return (
+          <EditorialCodeBlock
+            language={lang}
+            codeText={rawCode}
+            className={className}
+          >
+            {children}
+          </EditorialCodeBlock>
+        );
       }
 
       // Inline <code> styling (Editorial / Notion style)
@@ -262,7 +284,8 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
   return (
     <div className={`article-body max-w-none ${dropCapClasses}`}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, remarkMath]}
+        rehypePlugins={[rehypeKatex, rehypeHighlight]}
         components={markdownComponents}
       >
         {content}

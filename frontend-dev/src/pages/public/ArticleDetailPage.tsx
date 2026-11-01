@@ -18,6 +18,7 @@ import { useToast } from '../../context/ToastContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { ArticleContent, slugifyHeading } from '../../components/common/ArticleContent';
+import { SeoHead } from '../../components/common/SeoHead';
 
 export const ArticleDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -37,6 +38,24 @@ export const ArticleDetailPage: React.FC = () => {
   const [commentContent, setCommentContent] = useState('');
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
   const [commentSuccess, setCommentSuccess] = useState(false);
+  const [readProgress, setReadProgress] = useState(0);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const doc = document.documentElement;
+      const scrollable = doc.scrollHeight - doc.clientHeight;
+      setReadProgress(
+        scrollable > 0 ? Math.min(100, (doc.scrollTop / scrollable) * 100) : 0,
+      );
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, []);
 
   // Find post by slug or ID
   const post = useMemo(() => {
@@ -95,6 +114,13 @@ export const ArticleDetailPage: React.FC = () => {
   const nextPost = currentIndex >= 0 && currentIndex < publishedPosts.length - 1 ? publishedPosts[currentIndex + 1] : null;
 
   // Related posts
+  const seriesPosts = useMemo(() => {
+    if (!post?.seriesName) return [];
+    return publishedPosts
+      .filter((p) => p.seriesName === post.seriesName)
+      .sort((a, b) => (a.seriesOrder ?? 0) - (b.seriesOrder ?? 0));
+  }, [publishedPosts, post]);
+
   const relatedPosts = useMemo(() => {
     if (!post) return [];
     return publishedPosts
@@ -189,6 +215,23 @@ export const ArticleDetailPage: React.FC = () => {
 
   return (
     <article className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      <div
+        className="fixed top-0 left-0 z-50 h-[3px] bg-[#C93B2B] transition-[width] duration-100"
+        style={{ width: `${readProgress}%` }}
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(readProgress)}
+      />
+      <SeoHead
+        title={post.seo.metaTitle || post.title}
+        description={post.seo.metaDescription || post.subtitle}
+        ogImage={post.coverImage}
+        ogType="article"
+        canonicalPath={`/blog/${post.slug}`}
+        publishedTime={post.publishedAt}
+        authorName={post.author.name}
+      />
       <div className="mb-6">
         <Breadcrumbs
           items={[
@@ -482,6 +525,41 @@ export const ArticleDetailPage: React.FC = () => {
         </div>
 
         <aside className="lg:col-span-4 space-y-8 sticky top-24">
+          {seriesPosts.length > 1 && (
+            <div className="bg-[#FFFFFF] border border-[#C93B2B]/40 p-5">
+              <span className="text-[10px] font-editorial-mono uppercase tracking-widest text-[#C93B2B] block mb-1">
+                {language === 'vi' ? 'Chuỗi bài viết' : 'Article Series'}
+              </span>
+              <h4 className="text-sm font-bold font-editorial-serif text-[#111215] pb-3 mb-3 border-b border-[#E4E4DC]">
+                {post.seriesName}
+              </h4>
+              <ol className="space-y-2">
+                {seriesPosts.map((sp, idx) => {
+                  const current = sp.id === post.id;
+                  return (
+                    <li key={sp.id} className="flex gap-2 text-xs">
+                      <span className="font-editorial-mono text-[#8E8F96]">
+                        {sp.seriesOrder ?? idx + 1}.
+                      </span>
+                      {current ? (
+                        <span className="font-bold text-[#C93B2B] font-editorial-serif">
+                          {sp.title}
+                        </span>
+                      ) : (
+                        <Link
+                          to={`/blog/${sp.slug}`}
+                          className="text-[#585960] hover:text-[#C93B2B] font-editorial-serif transition-colors"
+                        >
+                          {sp.title}
+                        </Link>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          )}
+
           {tableOfContents.length > 0 && (
             <div className="bg-[#FFFFFF] border border-[#E4E4DC] p-5">
               <div className="flex items-center gap-2 pb-3 mb-3 border-b border-[#E4E4DC] text-xs font-bold uppercase tracking-wider font-editorial-sans text-[#111215]">

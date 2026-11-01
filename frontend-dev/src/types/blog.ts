@@ -13,6 +13,15 @@ export interface SeoMeta {
   canonicalUrl?: string;
 }
 
+export interface PostRevision {
+  id: number;
+  postId: number;
+  title: string;
+  excerpt: string | null;
+  content: string;
+  createdAt: string;
+}
+
 export interface Post {
   id: string;
   slug: string;
@@ -30,6 +39,8 @@ export interface Post {
   readingTime: string;
   views: number;
   featured: boolean;
+  seriesName?: string;
+  seriesOrder?: number;
   seo: SeoMeta;
 }
 

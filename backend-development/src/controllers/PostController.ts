@@ -84,6 +84,33 @@ export class PostController {
     ApiResponse.success(res, post, 'Post retrieved successfully');
   };
 
+  public getPostRevisions = async (
+    req: Request,
+    res: Response,
+  ): Promise<void> => {
+    const id = Number(req.params.id);
+    const revisions = await this.postService.getPostRevisions(id);
+    ApiResponse.success(res, revisions, 'Post revisions retrieved successfully');
+  };
+
+  public createPostRevision = async (
+    req: Request,
+    res: Response,
+  ): Promise<void> => {
+    const id = Number(req.params.id);
+    const { title, excerpt, content } = req.body as {
+      title: string;
+      excerpt?: string | null;
+      content: string;
+    };
+    const revision = await this.postService.createPostRevision(id, {
+      title,
+      excerpt,
+      content,
+    });
+    ApiResponse.created(res, revision, 'Post revision saved successfully');
+  };
+
   public createPost = async (req: Request, res: Response): Promise<void> => {
     const dto = req.body as ICreatePostDto;
     if (req.file) {

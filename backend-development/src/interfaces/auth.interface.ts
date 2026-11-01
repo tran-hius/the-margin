@@ -18,6 +18,12 @@ export interface ILoginDto {
   password: string;
 }
 
+export interface IUpdateCredentialsDto {
+  currentPassword: string;
+  email?: string;
+  newPassword?: string;
+}
+
 export interface IAuthTokensResult {
   accessToken: string;
   refreshToken: string;

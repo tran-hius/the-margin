@@ -3,6 +3,7 @@ import {
   IAdminPublicProfile,
   IAuthTokensResult,
   ILoginDto,
+  IUpdateCredentialsDto,
 } from '../interfaces/auth.interface.js';
 import { RedisClient } from '../redis/RedisClient.js';
 import { IAdminRepository } from '../repositories/interfaces/IAdminRepository.js';
@@ -208,5 +209,46 @@ export class AuthService {
       throw AppError.notFound('Admin account not found');
     }
     return admin.toPublicProfile();
+  }
+
+  public async updateCredentials(
+    adminId: number,
+    dto: IUpdateCredentialsDto,
+  ): Promise<IAdminPublicProfile> {
+    const admin = await this.adminRepository.findById(adminId);
+    if (!admin) {
+      throw AppError.notFound('Admin account not found');
+    }
+
+    const isPasswordValid = await this.passwordHasher.verifyPassword(
+      admin.passwordHash,
+      dto.currentPassword,
+    );
+    if (!isPasswordValid) {
+      throw AppError.unauthorized('Current password is incorrect');
+    }
+
+    const nextEmail = dto.email ? dto.email.toLowerCase().trim() : admin.email;
+    if (nextEmail !== admin.email) {
+      const existingByEmail = await this.adminRepository.findByEmail(nextEmail);
+      if (existingByEmail && existingByEmail.id !== admin.id) {
+        throw AppError.conflict('Email address is already in use');
+      }
+    }
+
+    const nextPasswordHash = dto.newPassword
+      ? await this.passwordHasher.hashPassword(dto.newPassword)
+      : admin.passwordHash;
+
+    const updated = await this.adminRepository.updateCredentials(adminId, {
+      email: nextEmail,
+      passwordHash: nextPasswordHash,
+    });
+
+    if (!updated) {
+      throw new AppError('Failed to update admin credentials', 500);
+    }
+
+    return updated.toPublicProfile();
   }
 }

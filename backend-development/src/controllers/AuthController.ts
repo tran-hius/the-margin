@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { appConfig } from '../config/app.config.js';
+import { IUpdateCredentialsDto } from '../interfaces/auth.interface.js';
 import { AuthService } from '../services/AuthService.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { AppError } from '../utils/AppError.js';
@@ -97,5 +98,21 @@ export class AuthController {
     }
     const profile = await this.authService.getProfile(req.admin.id);
     ApiResponse.success(res, profile, 'Admin profile retrieved');
+  };
+
+  public updateCredentials = async (
+    req: Request,
+    res: Response,
+  ): Promise<void> => {
+    if (!req.admin) {
+      throw AppError.unauthorized('Authentication required');
+    }
+    const dto = req.body as IUpdateCredentialsDto;
+    const profile = await this.authService.updateCredentials(req.admin.id, dto);
+    ApiResponse.success(
+      res,
+      profile,
+      'Admin credentials updated successfully',
+    );
   };
 }

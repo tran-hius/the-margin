@@ -14,3 +14,18 @@ export const refreshTokenSchema = z.object({
     })
     .optional(),
 });
+
+export const updateCredentialsSchema = z.object({
+  body: z
+    .object({
+      currentPassword: z.string().min(1, 'Current password is required'),
+      email: z.string().email('Invalid email address').optional(),
+      newPassword: z
+        .string()
+        .min(6, 'New password must be at least 6 characters')
+        .optional(),
+    })
+    .refine((data) => Boolean(data.email || data.newPassword), {
+      message: 'Please provide a new email or a new password',
+    }),
+});

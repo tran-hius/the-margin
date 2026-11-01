@@ -1,4 +1,5 @@
 import { Post } from '../../entities/Post.js';
+import { IPostRevisionProps } from '../../interfaces/post.interface.js';
 import { PaginatedResult } from '../../types/api.types.js';
 import { PostQueryFilter, PostStatus } from '../../types/post.types.js';
 
@@ -10,6 +11,9 @@ export interface IPostCreatePersistence {
   coverImage: string | null;
   coverImagePublicId: string | null;
   status: PostStatus;
+  isFeatured: boolean;
+  seriesName: string | null;
+  seriesOrder: number | null;
   publishedAt: Date | null;
   categoryIds: number[];
   tagIds: number[];
@@ -23,6 +27,9 @@ export interface IPostUpdatePersistence {
   coverImage: string | null;
   coverImagePublicId: string | null;
   status: PostStatus;
+  isFeatured: boolean;
+  seriesName: string | null;
+  seriesOrder: number | null;
   publishedAt: Date | null;
   categoryIds?: number[];
   tagIds?: number[];
@@ -40,4 +47,9 @@ export interface IPostRepository {
     publishedAt: Date | null,
   ): Promise<Post | null>;
   delete(id: number): Promise<boolean>;
+  createRevision(
+    postId: number,
+    data: { title: string; excerpt: string | null; content: string },
+  ): Promise<IPostRevisionProps>;
+  getRevisions(postId: number): Promise<IPostRevisionProps[]>;
 }

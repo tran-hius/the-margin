@@ -10,6 +10,7 @@ import { CloudinaryService } from '../services/CloudinaryService.js';
 import { PostService } from '../services/PostService.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import {
+  createPostRevisionSchema,
   createPostSchema,
   postIdParamSchema,
   postQuerySchema,
@@ -51,6 +52,22 @@ export function createPostRouter(): Router {
     authorize('ADMIN'),
     validateRequest(postQuerySchema),
     asyncHandler(postController.getAllPostsForAdmin),
+  );
+
+  router.get(
+    '/:id/revisions',
+    authenticate,
+    authorize('ADMIN'),
+    validateRequest(postIdParamSchema),
+    asyncHandler(postController.getPostRevisions),
+  );
+
+  router.post(
+    '/:id/revisions',
+    authenticate,
+    authorize('ADMIN'),
+    validateRequest(createPostRevisionSchema),
+    asyncHandler(postController.createPostRevision),
   );
 
   router.get(

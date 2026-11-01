@@ -57,4 +57,18 @@ export class AdminRepository implements IAdminRepository {
 
     return this.mapRowToEntity(rows[0]);
   }
+
+  public async updateCredentials(
+    id: number,
+    data: { email: string; passwordHash: string },
+  ): Promise<Admin | null> {
+    await this.db
+      .getPool()
+      .execute(
+        'UPDATE admins SET email = ?, password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+        [data.email.toLowerCase().trim(), data.passwordHash, id],
+      );
+
+    return this.findById(id);
+  }
 }

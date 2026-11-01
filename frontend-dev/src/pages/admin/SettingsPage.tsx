@@ -28,11 +28,70 @@ import type {
 } from '../../types/blog';
 
 export const SettingsPage: React.FC = () => {
-  const { settings, updateSettings, resetToSampleData, uploadMediaFile } =
+  const { settings, updateSettings, resetToSampleData, uploadMediaFile, adminProfile, updateAdminCredentials } =
     useBlog();
   const { showToast } = useToast();
   const { language } = useLanguage();
   const isVi = language === 'vi';
+
+  const [secEmail, setSecEmail] = useState('');
+  const [secCurrentPassword, setSecCurrentPassword] = useState('');
+  const [secNewPassword, setSecNewPassword] = useState('');
+  const [secConfirmPassword, setSecConfirmPassword] = useState('');
+  const [isSavingSecurity, setIsSavingSecurity] = useState(false);
+
+  const handleSecuritySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const nextEmail = secEmail.trim();
+    const emailChanged = nextEmail !== '' && nextEmail !== adminProfile?.email;
+    if (!emailChanged && !secNewPassword) {
+      showToast({
+        type: 'error',
+        title: isVi ? 'Chưa Có Thay Đổi' : 'Nothing To Update',
+        message: isVi
+          ? 'Hãy nhập email mới hoặc mật khẩu mới.'
+          : 'Provide a new email or a new password.',
+      });
+      return;
+    }
+    if (secNewPassword && secNewPassword !== secConfirmPassword) {
+      showToast({
+        type: 'error',
+        title: isVi ? 'Mật Khẩu Không Khớp' : 'Passwords Do Not Match',
+        message: isVi
+          ? 'Mật khẩu mới và phần xác nhận không giống nhau.'
+          : 'New password and confirmation differ.',
+      });
+      return;
+    }
+    setIsSavingSecurity(true);
+    try {
+      await updateAdminCredentials({
+        currentPassword: secCurrentPassword,
+        email: emailChanged ? nextEmail : undefined,
+        newPassword: secNewPassword || undefined,
+      });
+      setSecEmail('');
+      setSecCurrentPassword('');
+      setSecNewPassword('');
+      setSecConfirmPassword('');
+      showToast({
+        type: 'success',
+        title: isVi ? 'Đã Cập Nhật Tài Khoản' : 'Credentials Updated',
+        message: isVi
+          ? 'Thông tin đăng nhập Admin đã được thay đổi.'
+          : 'Admin login credentials were updated.',
+      });
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: isVi ? 'Cập Nhật Thất Bại' : 'Update Failed',
+        message: err instanceof Error ? err.message : 'Error',
+      });
+    } finally {
+      setIsSavingSecurity(false);
+    }
+  };
 
   const [formData, setFormData] = useState<BlogSettings>(settings);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
@@ -903,6 +962,82 @@ export const SettingsPage: React.FC = () => {
                 ? 'Lưu Tất Cả Cài Đặt & Giới Thiệu'
                 : 'Save All Parameters & About'}
             </span>
+          </button>
+        </div>
+      </form>
+
+      {/* Admin Security: change email / password */}
+      <form
+        onSubmit={handleSecuritySubmit}
+        className="bg-[#FFFFFF] border border-[#E4E4DC] p-6 space-y-4 mb-12"
+      >
+        <div className="flex items-center gap-2 border-b border-[#EDEDE6] pb-3 text-sm font-bold uppercase tracking-wider font-editorial-sans text-[#111215]">
+          <User className="w-4 h-4 text-[#C93B2B]" />
+          <span>{isVi ? 'Bảo Mật Tài Khoản Admin' : 'Admin Account Security'}</span>
+        </div>
+        <p className="text-xs font-editorial-mono text-[#8E8F96]">
+          {isVi ? 'Email hiện tại' : 'Current email'}: {adminProfile?.email ?? '—'}
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-[#111215] mb-1">
+              {isVi ? 'Email Mới (tuỳ chọn)' : 'New Email (optional)'}
+            </label>
+            <input
+              type="email"
+              value={secEmail}
+              onChange={(e) => setSecEmail(e.target.value)}
+              className="w-full bg-[#FBFBF9] border border-[#E4E4DC] p-2 text-xs text-[#111215] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-[#111215] mb-1">
+              {isVi ? 'Mật Khẩu Hiện Tại *' : 'Current Password *'}
+            </label>
+            <input
+              type="password"
+              required
+              autoComplete="current-password"
+              value={secCurrentPassword}
+              onChange={(e) => setSecCurrentPassword(e.target.value)}
+              className="w-full bg-[#FBFBF9] border border-[#E4E4DC] p-2 text-xs text-[#111215] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-[#111215] mb-1">
+              {isVi ? 'Mật Khẩu Mới (tối thiểu 6 ký tự)' : 'New Password (min 6 chars)'}
+            </label>
+            <input
+              type="password"
+              minLength={6}
+              autoComplete="new-password"
+              value={secNewPassword}
+              onChange={(e) => setSecNewPassword(e.target.value)}
+              className="w-full bg-[#FBFBF9] border border-[#E4E4DC] p-2 text-xs text-[#111215] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-[#111215] mb-1">
+              {isVi ? 'Xác Nhận Mật Khẩu Mới' : 'Confirm New Password'}
+            </label>
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={secConfirmPassword}
+              onChange={(e) => setSecConfirmPassword(e.target.value)}
+              className="w-full bg-[#FBFBF9] border border-[#E4E4DC] p-2 text-xs text-[#111215] focus:outline-none"
+            />
+          </div>
+        </div>
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={isSavingSecurity}
+            className="px-5 py-2 bg-[#111215] hover:bg-[#C93B2B] text-white text-xs font-semibold uppercase tracking-wider cursor-pointer disabled:opacity-50"
+          >
+            {isSavingSecurity
+              ? isVi ? 'Đang cập nhật...' : 'Updating...'
+              : isVi ? 'Cập Nhật Tài Khoản' : 'Update Credentials'}
           </button>
         </div>
       </form>

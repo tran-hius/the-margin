@@ -12,6 +12,9 @@ export class Post {
   public readonly coverImage: string | null;
   public readonly coverImagePublicId: string | null;
   public readonly status: PostStatus;
+  public readonly isFeatured: boolean;
+  public readonly seriesName: string | null;
+  public readonly seriesOrder: number | null;
   public readonly publishedAt: Date | null;
   public readonly createdAt: Date;
   public readonly updatedAt: Date;
@@ -27,6 +30,9 @@ export class Post {
     this.coverImage = props.coverImage;
     this.coverImagePublicId = props.coverImagePublicId;
     this.status = props.status;
+    this.isFeatured = Boolean(props.isFeatured);
+    this.seriesName = props.seriesName ?? null;
+    this.seriesOrder = props.seriesOrder ?? null;
     this.publishedAt = props.publishedAt;
     this.createdAt = props.createdAt;
     this.updatedAt = props.updatedAt;
@@ -48,6 +54,9 @@ export class Post {
       coverImage: this.coverImage,
       coverImagePublicId: this.coverImagePublicId,
       status: this.status,
+      isFeatured: this.isFeatured,
+      seriesName: this.seriesName,
+      seriesOrder: this.seriesOrder,
       publishedAt: this.publishedAt,
       createdAt: this.createdAt,
       updatedAt: this.updatedAt,

@@ -14,6 +14,7 @@ export const API_CONFIG = {
       refresh: '/auth/refresh',
       logout: '/auth/logout',
       me: '/auth/me',
+      credentials: '/auth/credentials',
     },
     posts: {
       publicList: '/posts',
@@ -22,6 +23,7 @@ export const API_CONFIG = {
       byId: (id: string | number) => `/posts/${id}`,
       publish: (id: string | number) => `/posts/${id}/publish`,
       unpublish: (id: string | number) => `/posts/${id}/unpublish`,
+      revisions: (id: string | number) => `/posts/${id}/revisions`,
     },
     categories: {
       base: '/categories',
@@ -32,6 +34,7 @@ export const API_CONFIG = {
       byId: (id: string | number) => `/tags/${id}`,
     },
     uploads: {
+      base: '/uploads',
       image: '/uploads/image',
     },
     settings: {

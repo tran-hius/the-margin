@@ -48,6 +48,11 @@ interface BlogContextValue {
   adminProfile: BackendAdminProfile | null;
   loginAdmin: (email: string, password: string) => Promise<void>;
   logoutAdmin: () => Promise<void>;
+  updateAdminCredentials: (data: {
+    currentPassword: string;
+    email?: string;
+    newPassword?: string;
+  }) => Promise<BackendAdminProfile>;
   refreshDataFromApi: () => Promise<void>;
   fetchPostBySlug: (slug: string) => Promise<Post | null>;
   fetchPostById: (id: string) => Promise<Post | null>;
@@ -989,7 +994,12 @@ export const BlogProvider: React.FC<{ children: React.ReactNode }> = ({
         updatedAt: bPost.updatedAt,
         readingTime: estimateReadingTime(bPost.content, language),
         views: 1240 + (bPost.id * 317) % 2500,
-        featured: false,
+        featured: Boolean(bPost.isFeatured),
+        seriesName: bPost.seriesName ?? undefined,
+        seriesOrder:
+          bPost.seriesOrder !== null && bPost.seriesOrder !== undefined
+            ? Number(bPost.seriesOrder)
+            : undefined,
         seo: {
           metaTitle: bPost.title,
           metaDescription: subtitle,
@@ -1019,17 +1029,37 @@ export const BlogProvider: React.FC<{ children: React.ReactNode }> = ({
         }
       }
 
-      const [backendCategories, backendTags, backendPosts, backendSettings] =
-        await Promise.all([
-          apiClient.getCategories(),
-          apiClient.getTags(),
-          currentAdmin ? apiClient.getAdminPosts() : apiClient.getPublicPosts(),
-          apiClient.getSettings().catch(() => null),
-        ]);
+      const [
+        backendCategories,
+        backendTags,
+        backendPosts,
+        backendSettings,
+        backendMedia,
+      ] = await Promise.all([
+        apiClient.getCategories(),
+        apiClient.getTags(),
+        currentAdmin ? apiClient.getAdminPosts() : apiClient.getPublicPosts(),
+        apiClient.getSettings().catch(() => null),
+        apiClient.getMediaAssets().catch(() => null),
+      ]);
 
       const activeSettings = normalizeSettings(backendSettings);
       if (backendSettings) {
         setSettings(activeSettings);
+      }
+
+      if (backendMedia && backendMedia.length > 0) {
+        setMedia(
+          backendMedia.map((m) => ({
+            id: m.publicId || m.id,
+            name: m.name,
+            url: m.url,
+            size: m.size,
+            dimensions: m.dimensions,
+            mimeType: m.mimeType,
+            createdAt: m.createdAt,
+          })),
+        );
       }
 
       const mappedCategories = backendCategories.map(mapBackendCategory);
@@ -1039,7 +1069,7 @@ export const BlogProvider: React.FC<{ children: React.ReactNode }> = ({
       const mappedPosts = backendPosts.map((p) =>
         mapBackendPost(p, activeSettings, defaultCatId),
       );
-      if (mappedPosts.length > 0) {
+      if (mappedPosts.length > 0 && !mappedPosts.some((p) => p.featured)) {
         mappedPosts[0].featured = true;
       }
 
@@ -1067,7 +1097,7 @@ export const BlogProvider: React.FC<{ children: React.ReactNode }> = ({
             existing?.categoryId ?? '1',
           );
           mapped.views = existing?.views ?? 1240;
-          mapped.featured = existing?.featured ?? false;
+          mapped.featured = bPost.isFeatured ?? existing?.featured ?? false;
           mappedResult = mapped;
           const exists = prev.some((p) => p.id === mapped.id);
           return exists
@@ -1099,7 +1129,7 @@ export const BlogProvider: React.FC<{ children: React.ReactNode }> = ({
             existing?.categoryId ?? '1',
           );
           mapped.views = existing?.views ?? 1240;
-          mapped.featured = existing?.featured ?? false;
+          mapped.featured = bPost.isFeatured ?? existing?.featured ?? false;
           mappedResult = mapped;
           const exists = prev.some((p) => p.id === mapped.id);
           return exists
@@ -1218,6 +1248,19 @@ export const BlogProvider: React.FC<{ children: React.ReactNode }> = ({
     await refreshDataFromApi();
   }, [refreshDataFromApi]);
 
+  const updateAdminCredentials = useCallback(
+    async (data: {
+      currentPassword: string;
+      email?: string;
+      newPassword?: string;
+    }): Promise<BackendAdminProfile> => {
+      const updated = await apiClient.updateAdminCredentials(data);
+      setAdminProfile(updated);
+      return updated;
+    },
+    [],
+  );
+
   const resolveTagIdsForNames = useCallback(
     async (tagNames: string[]): Promise<number[]> => {
       const ids: number[] = [];
@@ -1286,6 +1329,9 @@ export const BlogProvider: React.FC<{ children: React.ReactNode }> = ({
             content: postData.content,
             coverImage: postData.coverImage || null,
             status: postData.status === 'published' ? 'PUBLISHED' : 'DRAFT',
+            isFeatured: postData.featured,
+            seriesName: postData.seriesName || null,
+            seriesOrder: postData.seriesOrder ?? null,
             categoryIds,
             tagIds,
           });
@@ -1356,6 +1402,15 @@ export const BlogProvider: React.FC<{ children: React.ReactNode }> = ({
                   ? 'PUBLISHED'
                   : 'DRAFT'
                 : undefined,
+              isFeatured: changes.featured,
+              seriesName:
+                changes.seriesName !== undefined
+                  ? changes.seriesName || null
+                  : undefined,
+              seriesOrder:
+                changes.seriesOrder !== undefined
+                  ? changes.seriesOrder ?? null
+                  : undefined,
               categoryIds,
               tagIds,
             });
@@ -1649,12 +1704,38 @@ export const BlogProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const addMedia = useCallback(
     (mediaData: Omit<MediaItem, 'id' | 'createdAt'>): MediaItem => {
+      const tempId = `med-${Date.now()}`;
       const newItem: MediaItem = {
         ...mediaData,
-        id: `med-${Date.now()}`,
+        id: tempId,
         createdAt: new Date().toISOString(),
       };
       setMedia((prev) => [newItem, ...prev]);
+
+      void apiClient
+        .createMediaAsset({
+          name: mediaData.name,
+          url: mediaData.url,
+          publicId: tempId,
+          size: mediaData.size,
+          dimensions: mediaData.dimensions,
+          mimeType: mediaData.mimeType,
+        })
+        .then((saved) => {
+          setMedia((prev) =>
+            prev.map((m) =>
+              m.id === tempId
+                ? {
+                    ...m,
+                    id: saved.publicId || saved.id,
+                    createdAt: saved.createdAt,
+                  }
+                : m,
+            ),
+          );
+        })
+        .catch(() => undefined);
+
       return newItem;
     },
     [],
@@ -1662,18 +1743,21 @@ export const BlogProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const uploadMediaFile = useCallback(
     async (file: File, customName?: string): Promise<MediaItem> => {
-      const uploaded = await apiClient.uploadImage(file);
+      const uploaded = await apiClient.uploadImage(file, customName);
       const sizeKb = (uploaded.bytes / 1024).toFixed(1);
       const newItem: MediaItem = {
         id: uploaded.publicId,
-        name: customName?.trim() || file.name,
+        name: uploaded.name || customName?.trim() || file.name,
         url: uploaded.url,
-        size: `${sizeKb} KB`,
-        dimensions: `${uploaded.width} × ${uploaded.height}`,
-        mimeType: file.type || `image/${uploaded.format}`,
-        createdAt: new Date().toISOString(),
+        size: uploaded.size || `${sizeKb} KB`,
+        dimensions: uploaded.dimensions || `${uploaded.width} × ${uploaded.height}`,
+        mimeType: uploaded.mimeType || file.type || `image/${uploaded.format}`,
+        createdAt: uploaded.createdAt || new Date().toISOString(),
       };
-      setMedia((prev) => [newItem, ...prev]);
+      setMedia((prev) => [
+        newItem,
+        ...prev.filter((m) => m.id !== newItem.id),
+      ]);
       return newItem;
     },
     [],
@@ -1681,9 +1765,7 @@ export const BlogProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const deleteMedia = useCallback((id: string) => {
     setMedia((prev) => prev.filter((m) => m.id !== id));
-    if (id.includes('/')) {
-      void apiClient.deleteUploadedImage(id).catch(() => undefined);
-    }
+    void apiClient.deleteUploadedImage(id).catch(() => undefined);
   }, []);
 
   const updateSettings = useCallback(
@@ -1756,6 +1838,7 @@ export const BlogProvider: React.FC<{ children: React.ReactNode }> = ({
         adminProfile,
         loginAdmin,
         logoutAdmin,
+        updateAdminCredentials,
         refreshDataFromApi,
         fetchPostBySlug,
         fetchPostById,

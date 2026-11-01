@@ -34,6 +34,12 @@ const API_MESSAGE_VI: Record<string, string> = {
   'Site settings retrieved successfully': 'Lấy thông tin cài đặt thành công',
   'Site settings updated successfully': 'Cập nhật thông tin cài đặt và giới thiệu thành công',
   'Site settings reset successfully': 'Khôi phục cài đặt mặc định thành công',
+  'Media assets retrieved successfully': 'Lấy danh sách thư viện Media thành công',
+  'Media asset saved successfully': 'Lưu tài nguyên Media vào thư viện thành công',
+  'Post revisions retrieved successfully': 'Lấy lịch sử phiên bản bài viết thành công',
+  'Post revision saved successfully': 'Lưu phiên bản nháp thành công',
+  'Admin credentials updated successfully': 'Cập nhật thông tin tài khoản Admin thành công',
+  'Current password is incorrect': 'Mật khẩu hiện tại không chính xác',
   'Image uploaded to Cloudinary successfully':
     'Tải ảnh lên Cloudinary thành công',
   'Image deleted from Cloudinary successfully':
