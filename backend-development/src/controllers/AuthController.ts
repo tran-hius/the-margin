@@ -109,10 +109,6 @@ export class AuthController {
     }
     const dto = req.body as IUpdateCredentialsDto;
     const profile = await this.authService.updateCredentials(req.admin.id, dto);
-    ApiResponse.success(
-      res,
-      profile,
-      'Admin credentials updated successfully',
-    );
+    ApiResponse.success(res, profile, 'Admin credentials updated successfully');
   };
 }

@@ -12,11 +12,7 @@ export class SettingsController {
 
   public getSettings = async (_req: Request, res: Response): Promise<void> => {
     const settings = await this.settingsService.getSettings();
-    ApiResponse.success(
-      res,
-      settings,
-      'Site settings retrieved successfully',
-    );
+    ApiResponse.success(res, settings, 'Site settings retrieved successfully');
   };
 
   public updateSettings = async (

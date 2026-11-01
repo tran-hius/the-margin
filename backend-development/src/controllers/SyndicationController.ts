@@ -46,7 +46,9 @@ export class SyndicationController {
     const itemsXml = postsResult.items
       .map((post) => {
         const postUrl = `${baseUrl}/blog/${encodeURIComponent(post.slug)}`;
-        const pubDate = new Date(post.publishedAt ?? post.createdAt).toUTCString();
+        const pubDate = new Date(
+          post.publishedAt ?? post.createdAt,
+        ).toUTCString();
         const categoriesXml = (post.categories ?? [])
           .map((cat) => `<category>${escapeXml(cat.name)}</category>`)
           .join('');

@@ -162,7 +162,9 @@ export class MediaRepository {
       (dto.bytes ? `${(dto.bytes / 1024).toFixed(1)} KB` : '1.2 MB');
     const dimensionsLabel =
       dto.dimensions ||
-      (dto.width && dto.height ? `${dto.width} × ${dto.height}` : '1600 × 1066');
+      (dto.width && dto.height
+        ? `${dto.width} × ${dto.height}`
+        : '1600 × 1066');
     const mimeType = dto.mimeType || 'image/jpeg';
 
     await this.db.getPool().execute<ResultSetHeader>(

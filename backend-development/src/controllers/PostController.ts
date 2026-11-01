@@ -90,7 +90,11 @@ export class PostController {
   ): Promise<void> => {
     const id = Number(req.params.id);
     const revisions = await this.postService.getPostRevisions(id);
-    ApiResponse.success(res, revisions, 'Post revisions retrieved successfully');
+    ApiResponse.success(
+      res,
+      revisions,
+      'Post revisions retrieved successfully',
+    );
   };
 
   public createPostRevision = async (
