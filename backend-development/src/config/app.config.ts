@@ -39,6 +39,7 @@ export const appConfig = {
     postDetailSeconds: 600, // 10 minutes
     categoriesSeconds: 1800, // 30 minutes
     tagsSeconds: 1800, // 30 minutes
+    settingsSeconds: 1800, // 30 minutes
   },
   rateLimit: {
     generalWindowMs: 15 * 60 * 1000, // 15 minutes

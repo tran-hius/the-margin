@@ -23,6 +23,91 @@ export const initialSettings: BlogSettings = {
     defaultDescription: 'Essays on software architecture, design systems, Swiss typography, and intellectual craft.',
     ogImage: 'https://images.unsplash.com/photo-1499750310107-5fef28a66643?auto=format&fit=crop&w=1200&q=80',
   },
+  about: {
+    subtitle: 'Architect, independent researcher, and writer on interface systems.',
+    philosophyTitle: 'The Philosophy Behind The Margin',
+    philosophyContent:
+      'I founded The Margin as a reaction against the accelerated transience of modern digital publishing. Most engineering blogs exist either as corporate lead-generation collateral or as ephemeral social threads that vanish into algorithmic oblivion after forty-eight hours.\n\nHere, I treat writing not as marketing, but as an act of synthesis. When an architectural invariant is documented with rigor, it should remain useful not for weeks, but for decades.',
+    backgroundTitle: 'Background & Trajectory',
+    backgroundContent:
+      'Over the past decade, I have worked as a Principal Systems Architect and Staff Engineer across distributed storage engines and user interface compilers. My work has centered on high-throughput event logs, verifiable data structures, and the ergonomic interfaces that expose these systems to human practitioners.\n\nI split my time between Zurich and San Francisco, spending mornings reviewing code and evenings studying physical letterpress typography and Swiss graphic posters from the 1950s and 60s.',
+    convictionsTitle: 'Guiding Convictions',
+    convictions: [
+      {
+        title: 'Simplicity is hard won',
+        description:
+          'Simple code is not naive; it is the deliberate output of pruning unneeded abstractions.',
+      },
+      {
+        title: 'Typography is interface',
+        description:
+          '95% of the information on the web is written language. If your typography is undisciplined, your product is broken.',
+      },
+      {
+        title: 'Longevity over hype',
+        description:
+          'Master the primitives that don’t change—relational algebra, state machines, and optical hierarchy.',
+      },
+    ],
+    skills: [
+      {
+        category: 'Systems & Architecture',
+        items: [
+          'Distributed Systems',
+          'Event-Driven Architecture',
+          'PostgreSQL & MySQL',
+          'Finite State Machines',
+          'Kafka / RabbitMQ',
+        ],
+      },
+      {
+        category: 'Frontend & Ergonomics',
+        items: [
+          'TypeScript',
+          'React & Web Standards',
+          'Swiss Design Systems',
+          'Web Performance & Web Vitals',
+          'Typography & Layout Engines',
+        ],
+      },
+      {
+        category: 'Tools & Discipline',
+        items: [
+          'Docker & Linux',
+          'Git & CI/CD',
+          'Jest / Vitest',
+          'Neovim & Terminal Tooling',
+          'Writing & Technical Synthesis',
+        ],
+      },
+    ],
+    readingList: [
+      {
+        title: 'Grid Systems in Graphic Design',
+        author: 'Josef Müller-Brockmann',
+        year: '1981',
+        note: 'The definitive text on typographic discipline and compositional mathematics.',
+      },
+      {
+        title: 'Designing Data-Intensive Applications',
+        author: 'Martin Kleppmann',
+        year: '2017',
+        note: 'Essential foundations of distributed consistency, consensus, and storage engines.',
+      },
+      {
+        title: 'The Elements of Typographic Style',
+        author: 'Robert Bringhurst',
+        year: '1992',
+        note: 'The bible of rhythm, proportion, and visual harmony in prose.',
+      },
+      {
+        title: 'A Philosophy of Software Design',
+        author: 'John Ousterhout',
+        year: '2018',
+        note: 'Deep modules vs shallow modules, and the elimination of incidental complexity.',
+      },
+    ],
+  },
 };
 
 export const initialCategories: Category[] = [

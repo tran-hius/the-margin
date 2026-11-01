@@ -31,6 +31,9 @@ const API_MESSAGE_VI: Record<string, string> = {
   'Tag created successfully': 'Tạo thẻ mới thành công',
   'Tag updated successfully': 'Cập nhật thẻ thành công',
   'Tag deleted successfully': 'Xóa thẻ thành công',
+  'Site settings retrieved successfully': 'Lấy thông tin cài đặt thành công',
+  'Site settings updated successfully': 'Cập nhật thông tin cài đặt và giới thiệu thành công',
+  'Site settings reset successfully': 'Khôi phục cài đặt mặc định thành công',
   'Image uploaded to Cloudinary successfully':
     'Tải ảnh lên Cloudinary thành công',
   'Image deleted from Cloudinary successfully':

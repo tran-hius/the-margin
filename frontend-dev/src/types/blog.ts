@@ -78,6 +78,35 @@ export interface ActivityItem {
   link?: string;
 }
 
+export interface AboutConviction {
+  title: string;
+  description: string;
+}
+
+export interface AboutSkillGroup {
+  category: string;
+  items: string[];
+}
+
+export interface AboutBookItem {
+  title: string;
+  author: string;
+  year: string;
+  note: string;
+}
+
+export interface AboutProfile {
+  subtitle: string;
+  philosophyTitle: string;
+  philosophyContent: string;
+  backgroundTitle: string;
+  backgroundContent: string;
+  convictionsTitle: string;
+  convictions: AboutConviction[];
+  skills: AboutSkillGroup[];
+  readingList: AboutBookItem[];
+}
+
 export interface BlogSettings {
   blogName: string;
   blogTagline: string;
@@ -101,4 +130,5 @@ export interface BlogSettings {
     defaultDescription: string;
     ogImage: string;
   };
+  about: AboutProfile;
 }

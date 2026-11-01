@@ -1,4 +1,9 @@
 import { API_CONFIG } from '../config/api.config';
+import type { BlogSettings } from '../types/blog';
+
+export interface BackendSiteSettings extends BlogSettings {
+  updatedAt?: string;
+}
 
 export interface BackendApiSuccess<T> {
   success: true;
@@ -585,6 +590,38 @@ class ApiClient {
         body: JSON.stringify({ publicId }),
       },
     );
+  }
+
+  // --- Site Settings & About API ---
+  public async getSettings(): Promise<BackendSiteSettings> {
+    const res = await this.request<BackendSiteSettings>(
+      API_CONFIG.endpoints.settings.base,
+      { method: 'GET' },
+    );
+    return res.data;
+  }
+
+  public async updateSettings(
+    data: Partial<BlogSettings>,
+  ): Promise<BackendSiteSettings> {
+    const res = await this.request<BackendSiteSettings>(
+      API_CONFIG.endpoints.settings.base,
+      {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      },
+    );
+    return res.data;
+  }
+
+  public async resetSettings(): Promise<BackendSiteSettings> {
+    const res = await this.request<BackendSiteSettings>(
+      API_CONFIG.endpoints.settings.reset,
+      {
+        method: 'POST',
+      },
+    );
+    return res.data;
   }
 }
 

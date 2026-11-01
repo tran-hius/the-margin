@@ -1,13 +1,35 @@
-import React, { useState, useEffect } from 'react';
-import { Save, RotateCcw, Globe, User, Share2, Search as SearchIcon, Sparkles } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  Save,
+  RotateCcw,
+  Globe,
+  User,
+  Share2,
+  Search as SearchIcon,
+  Sparkles,
+  FileText,
+  Plus,
+  Trash2,
+  Upload,
+  BookOpen,
+  Terminal,
+  Compass,
+} from 'lucide-react';
 import { useBlog } from '../../context/BlogContext';
 import { useToast } from '../../context/ToastContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
-import type { BlogSettings } from '../../types/blog';
+import type {
+  BlogSettings,
+  AboutProfile,
+  AboutConviction,
+  AboutSkillGroup,
+  AboutBookItem,
+} from '../../types/blog';
 
 export const SettingsPage: React.FC = () => {
-  const { settings, updateSettings, resetToSampleData } = useBlog();
+  const { settings, updateSettings, resetToSampleData, uploadMediaFile } =
+    useBlog();
   const { showToast } = useToast();
   const { language } = useLanguage();
   const isVi = language === 'vi';
@@ -15,16 +37,22 @@ export const SettingsPage: React.FC = () => {
   const [formData, setFormData] = useState<BlogSettings>(settings);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setFormData(settings);
   }, [settings]);
 
-  const handleChange = (field: keyof BlogSettings, value: any) => {
+  const handleChange = (field: keyof BlogSettings, value: unknown) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleNestedChange = (group: 'socialLinks' | 'seo', field: string, value: string) => {
+  const handleNestedChange = (
+    group: 'socialLinks' | 'seo',
+    field: string,
+    value: string,
+  ) => {
     setFormData((prev) => ({
       ...prev,
       [group]: {
@@ -34,21 +62,179 @@ export const SettingsPage: React.FC = () => {
     }));
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleAboutChange = <K extends keyof AboutProfile>(
+    field: K,
+    value: AboutProfile[K],
+  ) => {
+    setFormData((prev) => ({
+      ...prev,
+      about: {
+        ...prev.about,
+        [field]: value,
+      },
+    }));
+  };
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingAvatar(true);
+    try {
+      const mediaItem = await uploadMediaFile(file, 'Author Avatar');
+      handleChange('authorAvatar', mediaItem.url);
+      showToast({
+        type: 'success',
+        title: isVi ? 'Tải Ảnh Thành Công' : 'Portrait Uploaded',
+        message: isVi
+          ? 'Ảnh chân dung tác giả đã được tải lên.'
+          : 'Author portrait image uploaded successfully.',
+      });
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: isVi ? 'Lỗi Tải Ảnh' : 'Upload Failed',
+        message:
+          err instanceof Error
+            ? err.message
+            : isVi
+            ? 'Không thể tải ảnh lên.'
+            : 'Could not upload image.',
+      });
+    } finally {
+      setIsUploadingAvatar(false);
+      if (avatarInputRef.current) {
+        avatarInputRef.current.value = '';
+      }
+    }
+  };
+
+  // --- Convictions handlers ---
+  const handleConvictionChange = (
+    index: number,
+    field: keyof AboutConviction,
+    value: string,
+  ) => {
+    const updated = formData.about.convictions.map((item, idx) =>
+      idx === index ? { ...item, [field]: value } : item,
+    );
+    handleAboutChange('convictions', updated);
+  };
+
+  const handleAddConviction = () => {
+    handleAboutChange('convictions', [
+      ...formData.about.convictions,
+      {
+        title: isVi ? 'Nguyên tắc mới' : 'New conviction',
+        description: isVi
+          ? 'Mô tả chi tiết nguyên tắc cốt lõi...'
+          : 'Description of the guiding conviction...',
+      },
+    ]);
+  };
+
+  const handleRemoveConviction = (index: number) => {
+    handleAboutChange(
+      'convictions',
+      formData.about.convictions.filter((_, idx) => idx !== index),
+    );
+  };
+
+  // --- Skills handlers ---
+  const handleSkillCategoryChange = (index: number, category: string) => {
+    const updated = formData.about.skills.map((group, idx) =>
+      idx === index ? { ...group, category } : group,
+    );
+    handleAboutChange('skills', updated);
+  };
+
+  const handleSkillItemsChange = (index: number, rawText: string) => {
+    const items = rawText
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const updated: AboutSkillGroup[] = formData.about.skills.map((group, idx) =>
+      idx === index ? { ...group, items } : group,
+    );
+    handleAboutChange('skills', updated);
+  };
+
+  const handleAddSkillGroup = () => {
+    handleAboutChange('skills', [
+      ...formData.about.skills,
+      {
+        category: isVi ? 'Nhóm Kỹ Năng Mới' : 'New Skill Category',
+        items: [isVi ? 'Kỹ năng 1' : 'Skill 1'],
+      },
+    ]);
+  };
+
+  const handleRemoveSkillGroup = (index: number) => {
+    handleAboutChange(
+      'skills',
+      formData.about.skills.filter((_, idx) => idx !== index),
+    );
+  };
+
+  // --- Reading List handlers ---
+  const handleBookChange = (
+    index: number,
+    field: keyof AboutBookItem,
+    value: string,
+  ) => {
+    const updated = formData.about.readingList.map((book, idx) =>
+      idx === index ? { ...book, [field]: value } : book,
+    );
+    handleAboutChange('readingList', updated);
+  };
+
+  const handleAddBook = () => {
+    handleAboutChange('readingList', [
+      ...formData.about.readingList,
+      {
+        title: isVi ? 'Tên Tác Phẩm' : 'Book Title',
+        author: isVi ? 'Tác Giả' : 'Author',
+        year: '2024',
+        note: isVi
+          ? 'Ghi chú hoặc nhận xét về cuốn sách...'
+          : 'Notes on this foundational work...',
+      },
+    ]);
+  };
+
+  const handleRemoveBook = (index: number) => {
+    handleAboutChange(
+      'readingList',
+      formData.about.readingList.filter((_, idx) => idx !== index),
+    );
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
 
-    setTimeout(() => {
-      updateSettings(formData);
-      setIsSaving(false);
+    try {
+      await updateSettings(formData);
       showToast({
         type: 'success',
-        title: isVi ? 'Đã Lưu Cài Đặt' : 'Settings Synchronized',
+        title: isVi ? 'Đã Lưu Cài Đặt & Giới Thiệu' : 'Settings Synchronized',
         message: isVi
-          ? 'Thông số tạp chí đã được cập nhật trên toàn bộ giao diện.'
-          : 'Publication parameters successfully updated across all layouts.',
+          ? 'Thông số tạp chí và nội dung trang Giới thiệu (About) đã được lưu lên hệ thống.'
+          : 'Publication parameters and About page content saved to the backend.',
       });
-    }, 300);
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: isVi ? 'Lỗi Lưu Cài Đặt' : 'Save Failed',
+        message:
+          err instanceof Error
+            ? err.message
+            : isVi
+            ? 'Không thể lưu cài đặt.'
+            : 'Failed to save settings.',
+      });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleResetConfirm = () => {
@@ -69,10 +255,10 @@ export const SettingsPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E4E4DC] pb-5">
         <div>
           <span className="text-[10px] font-editorial-mono uppercase tracking-widest text-[#C93B2B] block">
-            {isVi ? 'Cấu Hình Hệ Thống' : 'System Configuration'}
+            {isVi ? 'Cấu Hình Hệ Thống & Hồ Sơ' : 'System Configuration & Profile'}
           </span>
           <h1 className="text-2xl sm:text-3xl font-bold font-editorial-serif text-[#111215]">
-            {isVi ? 'Thông Số Tạp Chí' : 'Journal Parameters'}
+            {isVi ? 'Thông Số Tạp Chí & Trang Giới Thiệu (About)' : 'Journal Parameters & About Page'}
           </h1>
         </div>
 
@@ -89,6 +275,7 @@ export const SettingsPage: React.FC = () => {
       </div>
 
       <form onSubmit={handleSave} className="space-y-8">
+        {/* 1. Brand & Masthead */}
         <div className="bg-[#FFFFFF] border border-[#E4E4DC] p-6 space-y-4">
           <div className="flex items-center gap-2 border-b border-[#EDEDE6] pb-3 text-sm font-bold uppercase tracking-wider font-editorial-sans text-[#111215]">
             <Globe className="w-4 h-4 text-[#C93B2B]" />
@@ -137,7 +324,7 @@ export const SettingsPage: React.FC = () => {
 
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-[#111215] mb-1">
-              {isVi ? 'Mô Tả Chi Tiết & Tuyên Ngôn Tạp Chí' : 'Full Journal Manifesto & Scope'}
+              {isVi ? 'Mô Tả Chi Tiết & Tuyên Ngôn Tạp Chí (Trang Chủ)' : 'Full Journal Manifesto & Scope (Home Hero)'}
             </label>
             <textarea
               rows={3}
@@ -148,6 +335,7 @@ export const SettingsPage: React.FC = () => {
           </div>
         </div>
 
+        {/* 2. Author Profile */}
         <div className="bg-[#FFFFFF] border border-[#E4E4DC] p-6 space-y-4">
           <div className="flex items-center gap-2 border-b border-[#EDEDE6] pb-3 text-sm font-bold uppercase tracking-wider font-editorial-sans text-[#111215]">
             <User className="w-4 h-4 text-[#C93B2B]" />
@@ -169,7 +357,7 @@ export const SettingsPage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-[#111215] mb-1">
-                {isVi ? 'Chức Danh / Vai Trò' : 'Editorial Title / Role'}
+                {isVi ? 'Chức Danh / Chuyên Môn' : 'Editorial Title / Specialty'}
               </label>
               <input
                 type="text"
@@ -182,13 +370,13 @@ export const SettingsPage: React.FC = () => {
 
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-[#111215] mb-1">
-              {isVi ? 'Đường Dẫn Ảnh Chân Dung Tác Giả' : 'Author Portrait Image URL'}
+              {isVi ? 'Ảnh Chân Dung Tác Giả (URL hoặc Tải Lên)' : 'Author Portrait Image (URL or Upload)'}
             </label>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
               <img
                 src={formData.authorAvatar}
                 alt="Avatar"
-                className="w-10 h-10 object-cover grayscale border border-[#E4E4DC] shrink-0"
+                className="w-12 h-12 object-cover grayscale border border-[#E4E4DC] shrink-0"
               />
               <input
                 type="text"
@@ -196,12 +384,36 @@ export const SettingsPage: React.FC = () => {
                 onChange={(e) => handleChange('authorAvatar', e.target.value)}
                 className="flex-1 bg-[#FBFBF9] border border-[#E4E4DC] p-2 text-xs font-editorial-mono text-[#111215] focus:outline-none"
               />
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleAvatarUpload}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={isUploadingAvatar}
+                onClick={() => avatarInputRef.current?.click()}
+                className="px-3 py-2 border border-[#111215] bg-[#FFFFFF] hover:bg-[#111215] text-[#111215] hover:text-white text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>
+                  {isUploadingAvatar
+                    ? isVi
+                      ? 'Đang tải...'
+                      : 'Uploading...'
+                    : isVi
+                    ? 'Tải Ảnh Lên'
+                    : 'Upload'}
+                </span>
+              </button>
             </div>
           </div>
 
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-[#111215] mb-1">
-              {isVi ? 'Tiểu Sử Tóm Tắt' : 'Author Biography (Short)'}
+              {isVi ? 'Tiểu Sử Tóm Tắt (Hiển Thị Ở Trang Chủ & Cuối Bài Viết)' : 'Author Biography (Short Summary)'}
             </label>
             <textarea
               rows={3}
@@ -212,6 +424,345 @@ export const SettingsPage: React.FC = () => {
           </div>
         </div>
 
+        {/* 3. About Page Full Content Editor */}
+        <div className="bg-[#FFFFFF] border border-[#E4E4DC] p-6 space-y-6">
+          <div className="flex items-center justify-between border-b border-[#EDEDE6] pb-3">
+            <div className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider font-editorial-sans text-[#111215]">
+              <FileText className="w-4 h-4 text-[#C93B2B]" />
+              <span>
+                {isVi
+                  ? 'Nội Dung Trang Giới Thiệu Chi Tiết (About Page)'
+                  : 'Detailed About Page Monograph Content'}
+              </span>
+            </div>
+            <span className="text-[10px] font-editorial-mono uppercase tracking-wider text-[#8E8F96]">
+              /about
+            </span>
+          </div>
+
+          {/* Subtitle under About heading */}
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-[#111215] mb-1">
+              {isVi
+                ? 'Câu Giới Thiệu Phụ (Dưới Tiêu Đề Trang About)'
+                : 'About Page Header Subtitle'}
+            </label>
+            <input
+              type="text"
+              value={formData.about?.subtitle ?? ''}
+              onChange={(e) => handleAboutChange('subtitle', e.target.value)}
+              className="w-full bg-[#FBFBF9] border border-[#E4E4DC] p-2 text-xs font-editorial-serif text-[#111215] focus:outline-none"
+            />
+          </div>
+
+          {/* Philosophy Section */}
+          <div className="p-4 bg-[#FBFBF9] border border-[#E4E4DC] space-y-3">
+            <div className="text-xs font-bold uppercase tracking-wider text-[#C93B2B] font-editorial-mono">
+              {isVi ? 'Phần 1 — Triết Lý & Sứ Mệnh' : 'Section 1 — Philosophy & Manifesto'}
+            </div>
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#111215] mb-1">
+                {isVi ? 'Tiêu Đề Phần Triết Lý' : 'Philosophy Section Heading'}
+              </label>
+              <input
+                type="text"
+                value={formData.about?.philosophyTitle ?? ''}
+                onChange={(e) =>
+                  handleAboutChange('philosophyTitle', e.target.value)
+                }
+                className="w-full bg-[#FFFFFF] border border-[#E4E4DC] p-2 text-xs font-editorial-serif text-[#111215] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#111215] mb-1">
+                {isVi
+                  ? 'Nội Dung Triết Lý (Cách đoạn bằng 1 dòng trống)'
+                  : 'Philosophy Paragraphs (Separate paragraphs with a blank line)'}
+              </label>
+              <textarea
+                rows={5}
+                value={formData.about?.philosophyContent ?? ''}
+                onChange={(e) =>
+                  handleAboutChange('philosophyContent', e.target.value)
+                }
+                className="w-full bg-[#FFFFFF] border border-[#E4E4DC] p-2.5 text-xs font-editorial-serif text-[#111215] focus:outline-none leading-relaxed"
+              />
+            </div>
+          </div>
+
+          {/* Background & Trajectory Section */}
+          <div className="p-4 bg-[#FBFBF9] border border-[#E4E4DC] space-y-3">
+            <div className="text-xs font-bold uppercase tracking-wider text-[#C93B2B] font-editorial-mono">
+              {isVi
+                ? 'Phần 2 — Hành Trình & Nền Tảng Chuyên Môn'
+                : 'Section 2 — Background & Trajectory'}
+            </div>
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#111215] mb-1">
+                {isVi ? 'Tiêu Đề Phần Hành Trình' : 'Background Section Heading'}
+              </label>
+              <input
+                type="text"
+                value={formData.about?.backgroundTitle ?? ''}
+                onChange={(e) =>
+                  handleAboutChange('backgroundTitle', e.target.value)
+                }
+                className="w-full bg-[#FFFFFF] border border-[#E4E4DC] p-2 text-xs font-editorial-serif text-[#111215] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#111215] mb-1">
+                {isVi
+                  ? 'Nội Dung Hành Trình & Kinh Nghiệm (Cách đoạn bằng 1 dòng trống)'
+                  : 'Background Paragraphs (Separate paragraphs with a blank line)'}
+              </label>
+              <textarea
+                rows={5}
+                value={formData.about?.backgroundContent ?? ''}
+                onChange={(e) =>
+                  handleAboutChange('backgroundContent', e.target.value)
+                }
+                className="w-full bg-[#FFFFFF] border border-[#E4E4DC] p-2.5 text-xs font-editorial-serif text-[#111215] focus:outline-none leading-relaxed"
+              />
+            </div>
+          </div>
+
+          {/* Guiding Convictions Section */}
+          <div className="p-4 bg-[#FBFBF9] border border-[#E4E4DC] space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#C93B2B] font-editorial-mono">
+                <Compass className="w-3.5 h-3.5" />
+                <span>
+                  {isVi
+                    ? 'Phần 3 — Nguyên Tắc Cốt Lõi'
+                    : 'Section 3 — Guiding Convictions'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleAddConviction}
+                className="px-2.5 py-1 bg-[#111215] hover:bg-[#C93B2B] text-white text-[11px] font-semibold uppercase tracking-wider inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3 h-3" />
+                <span>{isVi ? 'Thêm Nguyên Tắc' : 'Add Principle'}</span>
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#111215] mb-1">
+                {isVi ? 'Tiêu Đề Phần Nguyên Tắc' : 'Convictions Section Heading'}
+              </label>
+              <input
+                type="text"
+                value={formData.about?.convictionsTitle ?? ''}
+                onChange={(e) =>
+                  handleAboutChange('convictionsTitle', e.target.value)
+                }
+                className="w-full bg-[#FFFFFF] border border-[#E4E4DC] p-2 text-xs font-editorial-serif text-[#111215] focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-3">
+              {(formData.about?.convictions ?? []).map((conv, idx) => (
+                <div
+                  key={idx}
+                  className="p-3 bg-[#FFFFFF] border border-[#E4E4DC] space-y-2"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold font-editorial-mono text-[#C93B2B]">
+                      #{String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveConviction(idx)}
+                      className="text-[#8E8F96] hover:text-[#C93B2B] p-1 cursor-pointer"
+                      title={isVi ? 'Xóa nguyên tắc này' : 'Remove principle'}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    placeholder={isVi ? 'Tiêu đề nguyên tắc' : 'Principle title'}
+                    value={conv.title}
+                    onChange={(e) =>
+                      handleConvictionChange(idx, 'title', e.target.value)
+                    }
+                    className="w-full bg-[#FBFBF9] border border-[#E4E4DC] p-2 text-xs font-bold text-[#111215] focus:outline-none"
+                  />
+                  <textarea
+                    rows={2}
+                    placeholder={
+                      isVi ? 'Nội dung giải thích...' : 'Principle description...'
+                    }
+                    value={conv.description}
+                    onChange={(e) =>
+                      handleConvictionChange(idx, 'description', e.target.value)
+                    }
+                    className="w-full bg-[#FBFBF9] border border-[#E4E4DC] p-2 text-xs font-editorial-serif text-[#111215] focus:outline-none resize-none"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Technical Competencies & Skills Section */}
+          <div className="p-4 bg-[#FBFBF9] border border-[#E4E4DC] space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#C93B2B] font-editorial-mono">
+                <Terminal className="w-3.5 h-3.5" />
+                <span>
+                  {isVi
+                    ? 'Phần 4 — Năng Lực Kỹ Thuật & Công Cụ'
+                    : 'Section 4 — Technical Competencies & Instruments'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleAddSkillGroup}
+                className="px-2.5 py-1 bg-[#111215] hover:bg-[#C93B2B] text-white text-[11px] font-semibold uppercase tracking-wider inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3 h-3" />
+                <span>{isVi ? 'Thêm Nhóm Kỹ Năng' : 'Add Skill Group'}</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {(formData.about?.skills ?? []).map((group, idx) => (
+                <div
+                  key={idx}
+                  className="p-3 bg-[#FFFFFF] border border-[#E4E4DC] space-y-2 flex flex-col"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <input
+                      type="text"
+                      value={group.category}
+                      onChange={(e) =>
+                        handleSkillCategoryChange(idx, e.target.value)
+                      }
+                      placeholder={isVi ? 'Tên nhóm kỹ năng' : 'Category name'}
+                      className="flex-1 bg-[#FBFBF9] border border-[#E4E4DC] p-1.5 text-xs font-bold text-[#111215] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveSkillGroup(idx)}
+                      className="text-[#8E8F96] hover:text-[#C93B2B] p-1 cursor-pointer shrink-0"
+                      title={isVi ? 'Xóa nhóm kỹ năng' : 'Remove skill group'}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <label className="block text-[10px] font-editorial-mono uppercase text-[#8E8F96]">
+                    {isVi
+                      ? 'Danh sách kỹ năng (Mỗi dòng 1 mục)'
+                      : 'Skills list (One item per line)'}
+                  </label>
+                  <textarea
+                    rows={5}
+                    value={group.items.join('\n')}
+                    onChange={(e) =>
+                      handleSkillItemsChange(idx, e.target.value)
+                    }
+                    className="w-full bg-[#FBFBF9] border border-[#E4E4DC] p-2 text-xs font-editorial-mono text-[#111215] focus:outline-none leading-relaxed"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Reading List / Foundational Bibliography Section */}
+          <div className="p-4 bg-[#FBFBF9] border border-[#E4E4DC] space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#C93B2B] font-editorial-mono">
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>
+                  {isVi
+                    ? 'Phần 5 — Tài Liệu Tham Khảo Nền Tảng (Sách)'
+                    : 'Section 5 — Foundational Bibliography'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleAddBook}
+                className="px-2.5 py-1 bg-[#111215] hover:bg-[#C93B2B] text-white text-[11px] font-semibold uppercase tracking-wider inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3 h-3" />
+                <span>{isVi ? 'Thêm Sách' : 'Add Book'}</span>
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {(formData.about?.readingList ?? []).map((book, idx) => (
+                <div
+                  key={idx}
+                  className="p-3 bg-[#FFFFFF] border border-[#E4E4DC] space-y-2"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-editorial-mono text-[#8E8F96] uppercase">
+                      {isVi ? `Tài liệu #${idx + 1}` : `Entry #${idx + 1}`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveBook(idx)}
+                      className="text-[#8E8F96] hover:text-[#C93B2B] p-1 cursor-pointer"
+                      title={isVi ? 'Xóa tài liệu này' : 'Remove book'}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                    <div className="sm:col-span-6">
+                      <input
+                        type="text"
+                        placeholder={isVi ? 'Tên sách / tài liệu' : 'Book title'}
+                        value={book.title}
+                        onChange={(e) =>
+                          handleBookChange(idx, 'title', e.target.value)
+                        }
+                        className="w-full bg-[#FBFBF9] border border-[#E4E4DC] p-2 text-xs font-bold font-editorial-serif text-[#111215] focus:outline-none"
+                      />
+                    </div>
+                    <div className="sm:col-span-4">
+                      <input
+                        type="text"
+                        placeholder={isVi ? 'Tác giả' : 'Author'}
+                        value={book.author}
+                        onChange={(e) =>
+                          handleBookChange(idx, 'author', e.target.value)
+                        }
+                        className="w-full bg-[#FBFBF9] border border-[#E4E4DC] p-2 text-xs font-editorial-mono text-[#111215] focus:outline-none"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <input
+                        type="text"
+                        placeholder={isVi ? 'Năm' : 'Year'}
+                        value={book.year}
+                        onChange={(e) =>
+                          handleBookChange(idx, 'year', e.target.value)
+                        }
+                        className="w-full bg-[#FBFBF9] border border-[#E4E4DC] p-2 text-xs font-editorial-mono text-[#111215] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <textarea
+                    rows={2}
+                    placeholder={
+                      isVi ? 'Ghi chú / nhận xét...' : 'Editorial note...'
+                    }
+                    value={book.note}
+                    onChange={(e) =>
+                      handleBookChange(idx, 'note', e.target.value)
+                    }
+                    className="w-full bg-[#FBFBF9] border border-[#E4E4DC] p-2 text-xs font-editorial-serif text-[#111215] focus:outline-none resize-none"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* 4. Newsletter Settings */}
         <div className="bg-[#FFFFFF] border border-[#E4E4DC] p-6 space-y-4">
           <div className="flex items-center gap-2 border-b border-[#EDEDE6] pb-3 text-sm font-bold uppercase tracking-wider font-editorial-sans text-[#111215]">
             <Sparkles className="w-4 h-4 text-[#C93B2B]" />
@@ -245,6 +796,7 @@ export const SettingsPage: React.FC = () => {
           </div>
         </div>
 
+        {/* 5. Social Links */}
         <div className="bg-[#FFFFFF] border border-[#E4E4DC] p-6 space-y-4">
           <div className="flex items-center gap-2 border-b border-[#EDEDE6] pb-3 text-sm font-bold uppercase tracking-wider font-editorial-sans text-[#111215]">
             <Share2 className="w-4 h-4 text-[#C93B2B]" />
@@ -291,6 +843,7 @@ export const SettingsPage: React.FC = () => {
           </div>
         </div>
 
+        {/* 6. SEO */}
         <div className="bg-[#FFFFFF] border border-[#E4E4DC] p-6 space-y-4">
           <div className="flex items-center gap-2 border-b border-[#EDEDE6] pb-3 text-sm font-bold uppercase tracking-wider font-editorial-sans text-[#111215]">
             <SearchIcon className="w-4 h-4 text-[#C93B2B]" />
@@ -347,8 +900,8 @@ export const SettingsPage: React.FC = () => {
                   ? 'Đang lưu...'
                   : 'Synchronizing...'
                 : isVi
-                ? 'Lưu Tất Cả Cài Đặt'
-                : 'Save All Parameters'}
+                ? 'Lưu Tất Cả Cài Đặt & Giới Thiệu'
+                : 'Save All Parameters & About'}
             </span>
           </button>
         </div>
@@ -363,7 +916,7 @@ export const SettingsPage: React.FC = () => {
         }
         message={
           isVi
-            ? 'Thao tác này sẽ đặt lại các cài đặt, bình luận và dữ liệu cục bộ về trạng thái mẫu ban đầu. Bạn có chắc chắn muốn tiếp tục?'
+            ? 'Thao tác này sẽ đặt lại các cài đặt, nội dung giới thiệu, bình luận và dữ liệu cục bộ về trạng thái mẫu ban đầu. Bạn có chắc chắn muốn tiếp tục?'
             : 'This will overwrite local articles, categories, and settings with fresh pristine sample data. Proceed only if you want to restore the initial state.'
         }
         confirmLabel={isVi ? 'Khôi Phục Tất Cả' : 'Reset Everything'}

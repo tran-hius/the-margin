@@ -83,6 +83,14 @@ export class RedisCache {
     return 'cache:tags:all';
   }
 
+  public getSettingsKey(): string {
+    return 'cache:settings:global';
+  }
+
+  public async invalidateSettingsCache(): Promise<void> {
+    await this.del(this.getSettingsKey());
+  }
+
   public async invalidatePostsCache(slug?: string): Promise<void> {
     await this.delByPrefix('cache:posts:public:');
     if (slug) {

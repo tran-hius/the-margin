@@ -34,5 +34,9 @@ export const API_CONFIG = {
     uploads: {
       image: '/uploads/image',
     },
+    settings: {
+      base: '/settings',
+      reset: '/settings/reset',
+    },
   },
 } as const;

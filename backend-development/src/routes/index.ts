@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { createAuthRouter } from '../routers/auth.routes.js';
 import { createCategoryRouter } from '../routers/category.routes.js';
 import { createPostRouter } from '../routers/post.routes.js';
+import { createSettingsRouter } from '../routers/settings.routes.js';
 import { createTagRouter } from '../routers/tag.routes.js';
 import { createUploadRouter } from '../routers/upload.routes.js';
 
@@ -13,6 +14,7 @@ export function createApiRouter(): Router {
   router.use('/categories', createCategoryRouter());
   router.use('/tags', createTagRouter());
   router.use('/uploads', createUploadRouter());
+  router.use('/settings', createSettingsRouter());
 
   return router;
 }
