@@ -37,6 +37,8 @@ export interface Post {
   publishedAt: string; // ISO date string
   updatedAt: string;
   readingTime: string;
+  readingTimeMinutes?: number;
+  wordCount?: number;
   views: number;
   featured: boolean;
   seriesName?: string;
@@ -57,17 +59,86 @@ export interface Tag {
   slug: string;
 }
 
-export type CommentStatus = 'approved' | 'pending' | 'rejected';
+export type CommentStatus = 'approved' | 'pending' | 'rejected' | 'spam';
 
 export interface Comment {
   id: string;
   postId: string;
+  parentId?: string | null;
   authorName: string;
-  authorEmail: string;
+  authorEmail?: string;
   authorAvatar?: string;
   content: string;
   createdAt: string;
+  updatedAt?: string;
   status: CommentStatus;
+  isAdminReply?: boolean;
+  postTitle?: string;
+  postSlug?: string;
+  replies?: Comment[];
+}
+
+export interface CommentStatusCounts {
+  total: number;
+  pending: number;
+  approved: number;
+  rejected: number;
+  spam: number;
+}
+
+export type AnalyticsRange = '7d' | '30d' | '90d';
+
+export interface DailyViewPoint {
+  date: string;
+  views: number;
+  uniqueViews: number;
+}
+
+export interface TopPostAnalytics {
+  id: number;
+  title: string;
+  slug: string;
+  status: 'DRAFT' | 'PUBLISHED';
+  viewsCount: number;
+  periodViews: number;
+  publishedAt: string | null;
+}
+
+export interface ReferrerAnalytics {
+  domain: string;
+  views: number;
+}
+
+export interface AnalyticsSummary {
+  totalPosts: number;
+  publishedPosts: number;
+  draftPosts: number;
+  totalViews: number;
+  periodViews: number;
+  periodUniqueViews: number;
+  totalComments: number;
+  pendingComments: number;
+  approvedComments: number;
+}
+
+export interface AnalyticsDashboardData {
+  range: AnalyticsRange;
+  summary: AnalyticsSummary;
+  dailyViews: DailyViewPoint[];
+  topPosts: TopPostAnalytics[];
+  topReferrers: ReferrerAnalytics[];
+}
+
+export interface AuditLogEntry {
+  id: number;
+  adminId: number | null;
+  adminEmail: string | null;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  metadata: Record<string, unknown> | null;
+  ipAddress: string | null;
+  createdAt: string;
 }
 
 export interface MediaItem {
