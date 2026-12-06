@@ -13,6 +13,11 @@ import { BlogListingPage } from './pages/public/BlogListingPage';
 import { ArticleDetailPage } from './pages/public/ArticleDetailPage';
 import { AboutPage } from './pages/public/AboutPage';
 import { SearchPage } from './pages/public/SearchPage';
+import { ArchivePage } from './pages/public/ArchivePage';
+import { SeriesListPage } from './pages/public/SeriesListPage';
+import { SeriesDetailPage } from './pages/public/SeriesDetailPage';
+import { TaxonomyPage } from './pages/public/TaxonomyPage';
+import { ReadingListPage } from './pages/public/ReadingListPage';
 
 // Admin Pages
 import { DashboardOverviewPage } from './pages/admin/DashboardOverviewPage';
@@ -63,6 +68,12 @@ export function App() {
                 <Route index element={<HomePage />} />
                 <Route path="blog" element={<BlogListingPage />} />
                 <Route path="blog/:slug" element={<ArticleDetailPage />} />
+                <Route path="archive" element={<ArchivePage />} />
+                <Route path="series" element={<SeriesListPage />} />
+                <Route path="series/:slug" element={<SeriesDetailPage />} />
+                <Route path="categories/:slug" element={<TaxonomyPage mode="category" />} />
+                <Route path="tags/:slug" element={<TaxonomyPage mode="tag" />} />
+                <Route path="reading-list" element={<ReadingListPage />} />
                 <Route path="about" element={<AboutPage />} />
                 <Route path="search" element={<SearchPage />} />
                 <Route path="*" element={<NotFoundPage />} />
