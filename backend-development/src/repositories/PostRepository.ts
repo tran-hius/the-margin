@@ -20,10 +20,17 @@ interface PostRow extends RowDataPacket {
   content: string;
   cover_image: string | null;
   cover_image_public_id: string | null;
+  meta_title: string | null;
+  meta_description: string | null;
+  cover_caption: string | null;
+  canonical_url: string | null;
   status: PostStatus;
-  is_featured?: number | boolean;
-  series_name?: string | null;
-  series_order?: number | null;
+  is_featured: number | boolean;
+  series_name: string | null;
+  series_order: number | null;
+  views_count: number;
+  word_count: number;
+  reading_time_minutes: number;
   published_at: Date | null;
   created_at: Date;
   updated_at: Date;
@@ -63,49 +70,9 @@ interface PostTagJoinRow extends RowDataPacket {
 
 export class PostRepository implements IPostRepository {
   private readonly db: Database;
-  private schemaVerified = false;
 
   constructor(db: Database = Database.getInstance()) {
     this.db = db;
-  }
-
-  private async ensureExtendedSchema(): Promise<void> {
-    if (this.schemaVerified) return;
-    const pool = this.db.getPool();
-    try {
-      await pool.execute(`
-        CREATE TABLE IF NOT EXISTS post_revisions (
-          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-          post_id BIGINT UNSIGNED NOT NULL,
-          title VARCHAR(255) NOT NULL,
-          excerpt TEXT NULL,
-          content LONGTEXT NOT NULL,
-          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-          PRIMARY KEY (id),
-          INDEX idx_post_revisions_post_id (post_id),
-          INDEX idx_post_revisions_created_at (created_at),
-          CONSTRAINT fk_post_revisions_post
-            FOREIGN KEY (post_id) REFERENCES posts (id)
-            ON DELETE CASCADE
-            ON UPDATE CASCADE
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-      `);
-
-      const [cols] = await pool.query<RowDataPacket[]>(
-        "SHOW COLUMNS FROM posts LIKE 'is_featured'",
-      );
-      if (cols.length === 0) {
-        await pool.execute(`
-          ALTER TABLE posts
-            ADD COLUMN is_featured BOOLEAN NOT NULL DEFAULT FALSE AFTER status,
-            ADD COLUMN series_name VARCHAR(255) NULL DEFAULT NULL AFTER is_featured,
-            ADD COLUMN series_order INT UNSIGNED NULL DEFAULT NULL AFTER series_name
-        `);
-      }
-    } catch {
-      // Ignore if columns already exist via migration
-    }
-    this.schemaVerified = true;
   }
 
   private async hydrateRelations(rows: PostRow[]): Promise<Post[]> {
@@ -175,6 +142,10 @@ export class PostRepository implements IPostRepository {
         content: row.content,
         coverImage: row.cover_image,
         coverImagePublicId: row.cover_image_public_id ?? null,
+        metaTitle: row.meta_title ?? null,
+        metaDescription: row.meta_description ?? null,
+        coverCaption: row.cover_caption ?? null,
+        canonicalUrl: row.canonical_url ?? null,
         status: row.status,
         isFeatured: Boolean(row.is_featured),
         seriesName: row.series_name ?? null,
@@ -182,6 +153,9 @@ export class PostRepository implements IPostRepository {
           row.series_order !== null && row.series_order !== undefined
             ? Number(row.series_order)
             : null,
+        viewsCount: Number(row.views_count ?? 0),
+        wordCount: Number(row.word_count ?? 0),
+        readingTimeMinutes: Number(row.reading_time_minutes ?? 1),
         publishedAt: row.published_at ? new Date(row.published_at) : null,
         createdAt: new Date(row.created_at),
         updatedAt: new Date(row.updated_at),
@@ -194,7 +168,6 @@ export class PostRepository implements IPostRepository {
   public async findMany(
     filter: PostQueryFilter,
   ): Promise<PaginatedResult<Post>> {
-    await this.ensureExtendedSchema();
     const conditions: string[] = [];
     const params: (string | number)[] = [];
 
@@ -246,6 +219,7 @@ export class PostRepository implements IPostRepository {
       created_at: 'p.created_at',
       published_at: 'p.published_at',
       title: 'p.title',
+      views_count: 'p.views_count',
     };
 
     const sortColumn =
@@ -261,8 +235,10 @@ export class PostRepository implements IPostRepository {
     const offset = (filter.page - 1) * filter.limit;
     const dataSql = `
       SELECT p.id, p.title, p.slug, p.excerpt, p.content, p.cover_image,
-             p.cover_image_public_id, p.status, p.is_featured, p.series_name, p.series_order,
-             p.published_at, p.created_at, p.updated_at
+             p.cover_image_public_id, p.meta_title, p.meta_description,
+             p.cover_caption, p.canonical_url, p.status, p.is_featured,
+             p.series_name, p.series_order, p.views_count, p.word_count,
+             p.reading_time_minutes, p.published_at, p.created_at, p.updated_at
       FROM posts p
       ${whereClause}
       ORDER BY p.is_featured DESC, ${sortColumn} ${sortDirection}, p.id DESC
@@ -287,11 +263,12 @@ export class PostRepository implements IPostRepository {
   }
 
   public async findById(id: number): Promise<Post | null> {
-    await this.ensureExtendedSchema();
     const [rows] = await this.db.getPool().execute<PostRow[]>(
       `SELECT id, title, slug, excerpt, content, cover_image,
-                cover_image_public_id, status, is_featured, series_name, series_order,
-                published_at, created_at, updated_at
+                cover_image_public_id, meta_title, meta_description,
+                cover_caption, canonical_url, status, is_featured,
+                series_name, series_order, views_count, word_count,
+                reading_time_minutes, published_at, created_at, updated_at
          FROM posts WHERE id = ? LIMIT 1`,
       [id],
     );
@@ -304,15 +281,18 @@ export class PostRepository implements IPostRepository {
     slug: string,
     onlyPublished = false,
   ): Promise<Post | null> {
-    await this.ensureExtendedSchema();
     const query = onlyPublished
       ? `SELECT id, title, slug, excerpt, content, cover_image,
-                cover_image_public_id, status, is_featured, series_name, series_order,
-                published_at, created_at, updated_at
+                cover_image_public_id, meta_title, meta_description,
+                cover_caption, canonical_url, status, is_featured,
+                series_name, series_order, views_count, word_count,
+                reading_time_minutes, published_at, created_at, updated_at
          FROM posts WHERE slug = ? AND status = 'PUBLISHED' LIMIT 1`
       : `SELECT id, title, slug, excerpt, content, cover_image,
-                cover_image_public_id, status, is_featured, series_name, series_order,
-                published_at, created_at, updated_at
+                cover_image_public_id, meta_title, meta_description,
+                cover_caption, canonical_url, status, is_featured,
+                series_name, series_order, views_count, word_count,
+                reading_time_minutes, published_at, created_at, updated_at
          FROM posts WHERE slug = ? LIMIT 1`;
 
     const [rows] = await this.db.getPool().execute<PostRow[]>(query, [slug]);
@@ -321,15 +301,19 @@ export class PostRepository implements IPostRepository {
   }
 
   public async create(data: IPostCreatePersistence): Promise<Post> {
-    await this.ensureExtendedSchema();
     const postId = await this.db.withTransaction(async (connection) => {
       if (data.isFeatured) {
         await connection.execute('UPDATE posts SET is_featured = FALSE');
       }
 
       const [result] = await connection.execute<ResultSetHeader>(
-        `INSERT INTO posts (title, slug, excerpt, content, cover_image, cover_image_public_id, status, is_featured, series_name, series_order, published_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO posts (
+           title, slug, excerpt, content, cover_image, cover_image_public_id,
+           meta_title, meta_description, cover_caption, canonical_url,
+           status, is_featured, series_name, series_order,
+           word_count, reading_time_minutes, published_at
+         )
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           data.title,
           data.slug,
@@ -337,10 +321,16 @@ export class PostRepository implements IPostRepository {
           data.content,
           data.coverImage,
           data.coverImagePublicId,
+          data.metaTitle,
+          data.metaDescription,
+          data.coverCaption,
+          data.canonicalUrl,
           data.status,
           data.isFeatured ? 1 : 0,
           data.seriesName,
           data.seriesOrder,
+          data.wordCount,
+          data.readingTimeMinutes,
           data.publishedAt,
         ],
       );
@@ -383,7 +373,6 @@ export class PostRepository implements IPostRepository {
     id: number,
     data: IPostUpdatePersistence,
   ): Promise<Post | null> {
-    await this.ensureExtendedSchema();
     await this.db.withTransaction(async (connection) => {
       if (data.isFeatured) {
         await connection.execute(
@@ -395,8 +384,10 @@ export class PostRepository implements IPostRepository {
       await connection.execute<ResultSetHeader>(
         `UPDATE posts
          SET title = ?, slug = ?, excerpt = ?, content = ?, cover_image = ?,
-             cover_image_public_id = ?, status = ?, is_featured = ?,
-             series_name = ?, series_order = ?, published_at = ?
+             cover_image_public_id = ?, meta_title = ?, meta_description = ?,
+             cover_caption = ?, canonical_url = ?, status = ?, is_featured = ?,
+             series_name = ?, series_order = ?, word_count = ?,
+             reading_time_minutes = ?, published_at = ?
          WHERE id = ?`,
         [
           data.title,
@@ -405,10 +396,16 @@ export class PostRepository implements IPostRepository {
           data.content,
           data.coverImage,
           data.coverImagePublicId,
+          data.metaTitle,
+          data.metaDescription,
+          data.coverCaption,
+          data.canonicalUrl,
           data.status,
           data.isFeatured ? 1 : 0,
           data.seriesName,
           data.seriesOrder,
+          data.wordCount,
+          data.readingTimeMinutes,
           data.publishedAt,
           id,
         ],
@@ -450,7 +447,6 @@ export class PostRepository implements IPostRepository {
     status: PostStatus,
     publishedAt: Date | null,
   ): Promise<Post | null> {
-    await this.ensureExtendedSchema();
     await this.db
       .getPool()
       .execute<ResultSetHeader>(
@@ -461,18 +457,33 @@ export class PostRepository implements IPostRepository {
   }
 
   public async delete(id: number): Promise<boolean> {
-    await this.ensureExtendedSchema();
     const [result] = await this.db
       .getPool()
       .execute<ResultSetHeader>('DELETE FROM posts WHERE id = ?', [id]);
     return result.affectedRows > 0;
   }
 
+  public async incrementViews(id: number, amount = 1): Promise<number> {
+    const safeAmount = Math.max(1, Math.floor(amount));
+    await this.db
+      .getPool()
+      .execute<ResultSetHeader>(
+        'UPDATE posts SET views_count = views_count + ? WHERE id = ?',
+        [safeAmount, id],
+      );
+    const [rows] = await this.db
+      .getPool()
+      .execute<(RowDataPacket & { views_count: number })[]>(
+        'SELECT views_count FROM posts WHERE id = ? LIMIT 1',
+        [id],
+      );
+    return Number(rows[0]?.views_count ?? 0);
+  }
+
   public async createRevision(
     postId: number,
     data: { title: string; excerpt: string | null; content: string },
   ): Promise<IPostRevisionProps> {
-    await this.ensureExtendedSchema();
     const [result] = await this.db.getPool().execute<ResultSetHeader>(
       `INSERT INTO post_revisions (post_id, title, excerpt, content)
        VALUES (?, ?, ?, ?)`,
@@ -496,7 +507,6 @@ export class PostRepository implements IPostRepository {
   }
 
   public async getRevisions(postId: number): Promise<IPostRevisionProps[]> {
-    await this.ensureExtendedSchema();
     const [rows] = await this.db
       .getPool()
       .execute<PostRevisionRow[]>(

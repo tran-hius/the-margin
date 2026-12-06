@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
   Clock,
@@ -11,13 +11,18 @@ import {
   MessageSquare,
   Send,
   List,
+  Reply,
+  X,
 } from 'lucide-react';
 import { TwitterIcon, LinkedinIcon } from '../../components/common/BrandIcons';
 import { useBlog } from '../../context/BlogContext';
 import { useToast } from '../../context/ToastContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
-import { ArticleContent, slugifyHeading } from '../../components/common/ArticleContent';
+import {
+  ArticleContent,
+  slugifyHeading,
+} from '../../components/common/ArticleContent';
 import { SeoHead } from '../../components/common/SeoHead';
 import {
   ReadingControls,
@@ -32,24 +37,72 @@ import {
 import { responsiveSource } from '../../lib/cloudinary';
 import { readerStorage } from '../../lib/readerStorage';
 import { seriesSlug } from '../../services/discoveryApi';
+import { usePostBySlug } from '../../hooks/usePosts';
+import { usePostComments, useSubmitComment } from '../../hooks/useComments';
+import { apiClient } from '../../services/apiClient';
+import type { Comment } from '../../types/blog';
 
 export const ArticleDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
-  const { posts, categories, comments, addComment, incrementViews, fetchPostBySlug } = useBlog();
+  const { posts, categories, settings } = useBlog();
   const { showToast } = useToast();
   const { language, t, locale } = useLanguage();
+  const isVi = language === 'vi';
 
+  const defaultCategoryId = categories[0]?.id ?? '';
+  const { post: fetchedPost, isLoading: isLoadingPost } = usePostBySlug(
+    slug,
+    settings,
+    defaultCategoryId,
+  );
+
+  // Fallback to already-loaded posts list while detail query hydrates
+  const post = useMemo(() => {
+    if (fetchedPost) return fetchedPost;
+    return posts.find((p) => p.slug === slug || p.id === slug) ?? null;
+  }, [fetchedPost, posts, slug]);
+
+  const postId = post?.id;
+  const postSlug = post?.slug;
+  const postContent = post?.content;
+
+  const [liveViews, setLiveViews] = useState<number | null>(null);
+  const recordedSlugRef = useRef<string | null>(null);
+
+  // Reset optimistic view count when navigating to another article
   useEffect(() => {
-    if (slug) {
-      void fetchPostBySlug(slug);
-    }
-  }, [slug, language, fetchPostBySlug]);
+    setLiveViews(null);
+  }, [postSlug]);
+
+  // Record deduplicated post view via real backend API
+  useEffect(() => {
+    if (!postSlug || recordedSlugRef.current === postSlug) return;
+    recordedSlugRef.current = postSlug;
+    const referrer =
+      typeof document !== 'undefined' && document.referrer
+        ? document.referrer
+        : undefined;
+    void apiClient
+      .recordPostView(postSlug, referrer)
+      .then((res) => {
+        setLiveViews(res.viewsCount);
+      })
+      .catch(() => undefined);
+  }, [postSlug]);
+
+  // Load real approved comments from backend API
+  const { comments: postComments, isLoading: isLoadingComments } =
+    usePostComments(postId);
+  const submitCommentMutation = useSubmitComment();
 
   const [copiedLink, setCopiedLink] = useState(false);
   const [commentName, setCommentName] = useState('');
   const [commentEmail, setCommentEmail] = useState('');
   const [commentContent, setCommentContent] = useState('');
-  const [isSubmittingComment, setIsSubmittingComment] = useState(false);
+  const [honeypotWebsite, setHoneypotWebsite] = useState('');
+  const [replyTo, setReplyTo] = useState<{ id: number; authorName: string } | null>(
+    null,
+  );
   const [commentSuccess, setCommentSuccess] = useState(false);
   const [readProgress, setReadProgress] = useState(0);
   const [activeHeadingId, setActiveHeadingId] = useState<string>('');
@@ -73,25 +126,12 @@ export const ArticleDetailPage: React.FC = () => {
     };
   }, []);
 
-  // Find post by slug or ID
-  const post = useMemo(() => {
-    return posts.find((p) => p.slug === slug || p.id === slug);
-  }, [posts, slug]);
-
-  const postId = post?.id;
-  const postContent = post?.content;
-
-  // Increment views and record reading history on load
+  // Record reading history locally
   useEffect(() => {
-    if (postId) {
-      incrementViews(postId);
-    }
     if (post?.slug && post?.title) {
       readerStorage.markRead({ slug: post.slug, title: post.title });
     }
-  }, [postId, post?.slug, post?.title, incrementViews]);
-
-  // Extract Table of Contents from content
+  }, [post?.slug, post?.title]);
   const tableOfContents = useMemo(() => {
     if (!postContent) return [];
     const lines = postContent.split('\n');
@@ -145,25 +185,26 @@ export const ArticleDetailPage: React.FC = () => {
     return () => observer.disconnect();
   }, [tableOfContents]);
 
-  // Filter approved comments for this post
-  const postComments = useMemo(() => {
-    if (!postId) return [];
-    return comments.filter((c) => c.postId === postId && c.status === 'approved');
-  }, [comments, postId]);
+  const totalCommentsCount = useMemo(() => {
+    return postComments.reduce(
+      (sum, item) => sum + 1 + (item.replies?.length ?? 0),
+      0,
+    );
+  }, [postComments]);
 
-  // Category info
   const category = categories.find((c) => c.id === post?.categoryId);
 
-  // Previous & Next posts
   const publishedPosts = useMemo(() => {
     return posts.filter((p) => p.status === 'published');
   }, [posts]);
 
   const currentIndex = publishedPosts.findIndex((p) => p.id === post?.id);
   const prevPost = currentIndex > 0 ? publishedPosts[currentIndex - 1] : null;
-  const nextPost = currentIndex >= 0 && currentIndex < publishedPosts.length - 1 ? publishedPosts[currentIndex + 1] : null;
+  const nextPost =
+    currentIndex >= 0 && currentIndex < publishedPosts.length - 1
+      ? publishedPosts[currentIndex + 1]
+      : null;
 
-  // Related posts
   const seriesPosts = useMemo(() => {
     if (!post?.seriesName) return [];
     return publishedPosts
@@ -174,9 +215,24 @@ export const ArticleDetailPage: React.FC = () => {
   const relatedPosts = useMemo(() => {
     if (!post) return [];
     return publishedPosts
-      .filter((p) => p.id !== post.id && (p.categoryId === post.categoryId || p.tags.some((t) => post.tags.includes(t))))
+      .filter(
+        (p) =>
+          p.id !== post.id &&
+          (p.categoryId === post.categoryId ||
+            p.tags.some((tg) => post.tags.includes(tg))),
+      )
       .slice(0, 3);
   }, [publishedPosts, post]);
+
+  if (!post && isLoadingPost) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-20 text-center">
+        <p className="text-xs font-editorial-mono uppercase tracking-widest text-[#8E8F96]">
+          {isVi ? 'Đang tải bài viết...' : 'Loading dispatch...'}
+        </p>
+      </div>
+    );
+  }
 
   if (!post) {
     return (
@@ -201,8 +257,10 @@ export const ArticleDetailPage: React.FC = () => {
     );
   }
 
+  const displayedViews = liveViews ?? post.views;
+
   const handleCopyLink = () => {
-    navigator.clipboard.writeText(window.location.href);
+    void navigator.clipboard.writeText(window.location.href);
     setCopiedLink(true);
     showToast({
       type: 'success',
@@ -212,7 +270,7 @@ export const ArticleDetailPage: React.FC = () => {
     setTimeout(() => setCopiedLink(false), 2500);
   };
 
-  const handleCommentSubmit = (e: React.FormEvent) => {
+  const handleCommentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!commentName.trim() || !commentEmail.trim() || !commentContent.trim()) {
       showToast({
@@ -232,25 +290,38 @@ export const ArticleDetailPage: React.FC = () => {
       return;
     }
 
-    setIsSubmittingComment(true);
-    setTimeout(() => {
-      addComment({
+    try {
+      await submitCommentMutation.mutateAsync({
         postId: post.id,
+        parentId: replyTo?.id ?? null,
         authorName: commentName.trim(),
         authorEmail: commentEmail.trim(),
         content: commentContent.trim(),
+        website: honeypotWebsite || undefined,
       });
-      setIsSubmittingComment(false);
       setCommentSuccess(true);
       setCommentName('');
       setCommentEmail('');
       setCommentContent('');
+      setHoneypotWebsite('');
+      setReplyTo(null);
       showToast({
         type: 'success',
-        title: 'Comment Submitted',
-        message: 'Your commentary has been received and queued for editorial review.',
+        title: isVi ? 'Đã gửi bình luận' : 'Comment Submitted',
+        message: isVi
+          ? 'Bình luận của bạn đã được ghi nhận và đang chờ ban biên tập phê duyệt.'
+          : 'Your commentary has been received and queued for editorial review.',
       });
-    }, 400);
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: isVi ? 'Không thể gửi bình luận' : 'Submission Failed',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Unable to submit comment right now.',
+      });
+    }
   };
 
   const formatDate = (isoStr: string) => {
@@ -262,6 +333,71 @@ export const ArticleDetailPage: React.FC = () => {
       year: 'numeric',
     });
   };
+
+  const renderCommentCard = (com: Comment, isReply = false) => (
+    <div
+      key={com.id}
+      className={`p-5 bg-[#FFFFFF] border text-left space-y-3 ${
+        com.isAdminReply
+          ? 'border-[#111215] bg-[#FBFBF9]'
+          : 'border-[#E4E4DC]'
+      } ${isReply ? 'ml-6 sm:ml-10 border-l-2 border-l-[#C93B2B]' : ''}`}
+    >
+      <div className="flex items-center justify-between text-xs gap-2">
+        <div className="flex items-center gap-2.5">
+          {com.authorAvatar ? (
+            <img
+              src={com.authorAvatar}
+              alt={com.authorName}
+              className="w-7 h-7 rounded-full object-cover border border-[#E4E4DC]"
+            />
+          ) : (
+            <div className="w-7 h-7 bg-[#111215] text-white flex items-center justify-center font-bold font-editorial-mono text-xs">
+              {com.authorName.charAt(0).toUpperCase()}
+            </div>
+          )}
+          <span className="font-bold text-[#111215] font-editorial-sans">
+            {com.authorName}
+          </span>
+          {com.isAdminReply && (
+            <span className="px-1.5 py-0.5 bg-[#111215] text-[#FBFBF9] text-[10px] font-editorial-mono uppercase tracking-wider">
+              {isVi ? 'Tác giả' : 'Author'}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="text-[#8E8F96] font-editorial-mono text-[11px]">
+            {formatDate(com.createdAt)}
+          </span>
+          {!isReply && (
+            <button
+              type="button"
+              onClick={() => {
+                setReplyTo({
+                  id: Number(com.id),
+                  authorName: com.authorName,
+                });
+                document
+                  .getElementById('comment-form')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }}
+              className="text-[11px] font-editorial-sans text-[#585960] hover:text-[#C93B2B] inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Reply className="w-3 h-3" />
+              <span>{isVi ? 'Trả lời' : 'Reply'}</span>
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="text-sm font-editorial-serif text-[#27282D] leading-relaxed">
+        <ArticleContent
+          content={com.content}
+          enableDropCap={false}
+          variant="comment"
+        />
+      </div>
+    </div>
+  );
 
   return (
     <article className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
@@ -360,7 +496,7 @@ export const ArticleDetailPage: React.FC = () => {
           <span className="text-[#8E8F96]">·</span>
           <span className="text-[#8E8F96] font-editorial-mono text-[11px] flex items-center gap-1">
             <Eye className="w-3 h-3" />
-            {post.views} {t('article.views')}
+            {displayedViews.toLocaleString()} {t('article.views')}
           </span>
         </div>
 
@@ -395,7 +531,11 @@ export const ArticleDetailPage: React.FC = () => {
               className="p-2 border border-[#E4E4DC] hover:border-[#111215] text-[#585960] hover:text-[#111215] bg-[#FFFFFF] transition-colors cursor-pointer"
               title="Copy permalink"
             >
-              {copiedLink ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+              {copiedLink ? (
+                <Check className="w-4 h-4 text-emerald-600" />
+              ) : (
+                <Copy className="w-4 h-4" />
+              )}
             </button>
             <a
               href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(post.title)}&url=${encodeURIComponent(window.location.href)}`}
@@ -529,52 +669,38 @@ export const ArticleDetailPage: React.FC = () => {
             )}
           </div>
 
-          <section className="mt-16 pt-12 border-t border-[#111215]" id="comments">
+          <section
+            className="mt-16 pt-12 border-t border-[#111215]"
+            id="comments"
+          >
             <div className="flex items-center justify-between mb-8">
               <h3 className="text-xl font-bold font-editorial-serif text-[#111215] flex items-center gap-2">
                 <MessageSquare className="w-5 h-5 text-[#C93B2B]" />
-                <span>{t('article.correspondence')} ({postComments.length})</span>
+                <span>
+                  {t('article.correspondence')} ({totalCommentsCount})
+                </span>
               </h3>
               <span className="text-xs font-editorial-mono text-[#8E8F96]">
                 {t('article.moderated')}
               </span>
             </div>
 
-            {postComments.length > 0 ? (
-              <div className="space-y-6 mb-12">
+            {isLoadingComments ? (
+              <p className="text-xs font-editorial-mono text-[#8E8F96] mb-8">
+                {isVi ? 'Đang tải bình luận...' : 'Loading correspondence...'}
+              </p>
+            ) : postComments.length > 0 ? (
+              <div className="space-y-4 mb-12">
                 {postComments.map((com) => (
-                  <div
-                    key={com.id}
-                    className="p-5 bg-[#FFFFFF] border border-[#E4E4DC] text-left space-y-3"
-                  >
-                    <div className="flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-2.5">
-                        {com.authorAvatar ? (
-                          <img
-                            src={com.authorAvatar}
-                            alt={com.authorName}
-                            className="w-7 h-7 rounded-full object-cover border border-[#E4E4DC]"
-                          />
-                        ) : (
-                          <div className="w-7 h-7 bg-[#111215] text-white flex items-center justify-center font-bold font-editorial-mono text-xs">
-                            {com.authorName.charAt(0)}
-                          </div>
+                  <div key={com.id} className="space-y-3">
+                    {renderCommentCard(com, false)}
+                    {com.replies && com.replies.length > 0 && (
+                      <div className="space-y-3">
+                        {com.replies.map((reply) =>
+                          renderCommentCard(reply, true),
                         )}
-                        <span className="font-bold text-[#111215] font-editorial-sans">
-                          {com.authorName}
-                        </span>
                       </div>
-                      <span className="text-[#8E8F96] font-editorial-mono text-[11px]">
-                        {formatDate(com.createdAt)}
-                      </span>
-                    </div>
-                    <div className="text-sm font-editorial-serif text-[#27282D] leading-relaxed">
-                      <ArticleContent
-                        content={com.content}
-                        enableDropCap={false}
-                        variant="comment"
-                      />
-                    </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -584,7 +710,10 @@ export const ArticleDetailPage: React.FC = () => {
               </p>
             )}
 
-            <div className="bg-[#FFFFFF] border border-[#E4E4DC] p-6 sm:p-8">
+            <div
+              id="comment-form"
+              className="bg-[#FFFFFF] border border-[#E4E4DC] p-6 sm:p-8"
+            >
               <h4 className="text-base font-bold font-editorial-sans uppercase tracking-wider text-[#111215] mb-2">
                 {t('article.contributeTitle')}
               </h4>
@@ -592,16 +721,45 @@ export const ArticleDetailPage: React.FC = () => {
                 {t('article.contributeDesc')}
               </p>
 
-              {commentSuccess && (
-                <div className="mb-6 p-4 bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">
-                  <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>
-                    {t('article.commentQueued')}
+              {replyTo && (
+                <div className="mb-4 px-3 py-2 bg-[#F4F4EE] border border-[#E4E4DC] text-xs flex items-center justify-between">
+                  <span className="font-editorial-sans text-[#111215]">
+                    {isVi ? 'Đang trả lời ' : 'Replying to '}
+                    <strong>{replyTo.authorName}</strong>
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => setReplyTo(null)}
+                    className="text-[#8E8F96] hover:text-[#C93B2B] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               )}
 
-              <form onSubmit={handleCommentSubmit} className="space-y-4">
+              {commentSuccess && (
+                <div className="mb-6 p-4 bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">
+                  <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>{t('article.commentQueued')}</span>
+                </div>
+              )}
+
+              <form
+                onSubmit={(e) => void handleCommentSubmit(e)}
+                className="space-y-4"
+              >
+                {/* Honeypot anti-spam trap */}
+                <input
+                  type="text"
+                  name="website"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={honeypotWebsite}
+                  onChange={(e) => setHoneypotWebsite(e.target.value)}
+                  className="hidden"
+                  aria-hidden="true"
+                />
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-[11px] font-editorial-sans uppercase tracking-wider font-semibold text-[#111215] mb-1">
@@ -618,7 +776,10 @@ export const ArticleDetailPage: React.FC = () => {
                   </div>
                   <div>
                     <label className="block text-[11px] font-editorial-sans uppercase tracking-wider font-semibold text-[#111215] mb-1">
-                      {t('article.emailAddress')} <span className="text-[#8E8F96] font-normal">{t('article.neverPublished')}</span>
+                      {t('article.emailAddress')}{' '}
+                      <span className="text-[#8E8F96] font-normal">
+                        {t('article.neverPublished')}
+                      </span>
                     </label>
                     <input
                       type="email"
@@ -648,10 +809,14 @@ export const ArticleDetailPage: React.FC = () => {
                 <div className="flex justify-end">
                   <button
                     type="submit"
-                    disabled={isSubmittingComment}
+                    disabled={submitCommentMutation.isPending}
                     className="px-5 py-2.5 bg-[#111215] hover:bg-[#C93B2B] text-[#FBFBF9] text-xs font-semibold uppercase tracking-wider transition-colors inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
-                    <span>{isSubmittingComment ? t('article.submitting') : t('article.submitComment')}</span>
+                    <span>
+                      {submitCommentMutation.isPending
+                        ? t('article.submitting')
+                        : t('article.submitComment')}
+                    </span>
                     <Send className="w-3.5 h-3.5" />
                   </button>
                 </div>
