@@ -72,34 +72,15 @@ const DEFAULT_MEDIA_SEED: ICreateMediaAssetDto[] = [
 
 export class MediaRepository {
   private readonly db: Database;
-  private initialized = false;
+  private seeded = false;
 
   constructor(db: Database = Database.getInstance()) {
     this.db = db;
   }
 
-  private async ensureTable(): Promise<void> {
-    if (this.initialized) return;
+  private async ensureSeeded(): Promise<void> {
+    if (this.seeded) return;
     const pool = this.db.getPool();
-    await pool.execute(`
-      CREATE TABLE IF NOT EXISTS media_assets (
-        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-        public_id VARCHAR(255) NOT NULL,
-        name VARCHAR(255) NOT NULL,
-        url VARCHAR(1000) NOT NULL,
-        size_label VARCHAR(64) NOT NULL DEFAULT '0 KB',
-        dimensions_label VARCHAR(64) NOT NULL DEFAULT '1200 × 800',
-        mime_type VARCHAR(100) NOT NULL DEFAULT 'image/jpeg',
-        bytes INT UNSIGNED NOT NULL DEFAULT 0,
-        width INT UNSIGNED NOT NULL DEFAULT 0,
-        height INT UNSIGNED NOT NULL DEFAULT 0,
-        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        PRIMARY KEY (id),
-        CONSTRAINT uq_media_assets_public_id UNIQUE (public_id),
-        INDEX idx_media_assets_created_at (created_at)
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-    `);
-
     const [countRows] = await pool.query<CountRow[]>(
       'SELECT COUNT(*) AS total FROM media_assets',
     );
@@ -123,7 +104,7 @@ export class MediaRepository {
         );
       }
     }
-    this.initialized = true;
+    this.seeded = true;
   }
 
   private mapRow(row: MediaAssetRow): IMediaAssetProps {
@@ -143,7 +124,7 @@ export class MediaRepository {
   }
 
   public async findAll(): Promise<IMediaAssetProps[]> {
-    await this.ensureTable();
+    await this.ensureSeeded();
     const [rows] = await this.db
       .getPool()
       .execute<MediaAssetRow[]>(
@@ -153,7 +134,6 @@ export class MediaRepository {
   }
 
   public async create(dto: ICreateMediaAssetDto): Promise<IMediaAssetProps> {
-    await this.ensureTable();
     const publicId =
       dto.publicId?.trim() ||
       `media-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -203,7 +183,6 @@ export class MediaRepository {
   }
 
   public async deleteByPublicId(publicId: string): Promise<boolean> {
-    await this.ensureTable();
     const [result] = await this.db
       .getPool()
       .execute<ResultSetHeader>(

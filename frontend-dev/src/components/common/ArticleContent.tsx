@@ -167,16 +167,25 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
 
     em: ({ children }) => <em className="italic">{children}</em>,
 
-    a: ({ href, children }) => (
-      <a
-        href={href}
-        target={href?.startsWith('http') ? '_blank' : undefined}
-        rel={href?.startsWith('http') ? 'noopener noreferrer' : undefined}
-        className="text-[#C93B2B] underline underline-offset-4 decoration-[#C93B2B]/40 hover:decoration-[#C93B2B] transition-colors"
-      >
-        {children}
-      </a>
-    ),
+    a: ({ href, children }) => {
+      const isExternal = href?.startsWith('http');
+      const rel = isComment
+        ? 'nofollow ugc noopener noreferrer'
+        : isExternal
+          ? 'noopener noreferrer'
+          : undefined;
+
+      return (
+        <a
+          href={href}
+          target={isExternal ? '_blank' : undefined}
+          rel={rel}
+          className="text-[#C93B2B] underline underline-offset-4 decoration-[#C93B2B]/40 hover:decoration-[#C93B2B] transition-colors"
+        >
+          {children}
+        </a>
+      );
+    },
 
     blockquote: ({ children }) => (
       <blockquote className="my-8 border-l-2 border-[#C93B2B] pl-6 sm:pl-8 py-2 italic font-editorial-serif text-xl sm:text-2xl text-[#111215] leading-relaxed bg-[#F4F4EE]/40 [&>p]:mb-2 [&>p:last-child]:mb-0">
@@ -200,20 +209,25 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
 
     hr: () => <hr className="my-10 border-t border-[#E4E4DC]" />,
 
-    img: ({ src, alt }) => (
-      <figure className="my-8 border border-[#E4E4DC] bg-[#FFFFFF] overflow-hidden">
-        <img
-          src={src}
-          alt={alt || ''}
-          className="w-full object-cover max-h-[520px]"
-        />
-        {alt && (
-          <figcaption className="p-2.5 text-xs font-editorial-mono text-[#8E8F96] border-t border-[#E4E4DC] bg-[#FFFFFF]">
-            {alt}
-          </figcaption>
-        )}
-      </figure>
-    ),
+    img: ({ src, alt }) => {
+      if (isComment) {
+        return null;
+      }
+      return (
+        <figure className="my-8 border border-[#E4E4DC] bg-[#FFFFFF] overflow-hidden">
+          <img
+            src={src}
+            alt={alt || ''}
+            className="w-full object-cover max-h-[520px]"
+          />
+          {alt && (
+            <figcaption className="p-2.5 text-xs font-editorial-mono text-[#8E8F96] border-t border-[#E4E4DC] bg-[#FFFFFF]">
+              {alt}
+            </figcaption>
+          )}
+        </figure>
+      );
+    },
 
     table: ({ children }) => (
       <div className="my-8 overflow-x-auto border border-[#E4E4DC]">
