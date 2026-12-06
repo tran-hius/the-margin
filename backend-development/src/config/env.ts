@@ -42,6 +42,8 @@ const envSchema = z.object({
   CLOUDINARY_CLOUD_NAME: z.string().min(1).default('your_cloud_name'),
   CLOUDINARY_API_KEY: z.string().min(1).default('your_api_key'),
   CLOUDINARY_API_SECRET: z.string().min(1).default('your_api_secret'),
+
+  SENTRY_DSN: z.string().optional().default(''),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
@@ -83,5 +85,8 @@ export const env = {
     cloudName: parsedEnv.data.CLOUDINARY_CLOUD_NAME,
     apiKey: parsedEnv.data.CLOUDINARY_API_KEY,
     apiSecret: parsedEnv.data.CLOUDINARY_API_SECRET,
+  },
+  observability: {
+    sentryDsn: parsedEnv.data.SENTRY_DSN,
   },
 };

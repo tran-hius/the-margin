@@ -19,6 +19,7 @@ import { useBlog } from '../../context/BlogContext';
 import { useToast } from '../../context/ToastContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
+import { SecurityPanel } from '../../components/admin/SecurityPanel';
 import type {
   BlogSettings,
   AboutProfile,
@@ -1041,6 +1042,8 @@ export const SettingsPage: React.FC = () => {
           </button>
         </div>
       </form>
+
+      <SecurityPanel />
 
       <ConfirmDialog
         isOpen={resetDialogOpen}

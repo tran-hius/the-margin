@@ -37,6 +37,12 @@ jobs:
       - name: Typecheck Backend (TypeScript)
         run: npm run typecheck
 
+      - name: Run Backend Tests (Vitest + Supertest)
+        run: npm test
+
+      - name: Security Audit (Backend)
+        run: npm audit --audit-level=high || true
+
       - name: Build Backend
         run: npm run build
 
@@ -64,8 +70,45 @@ jobs:
       - name: Lint Frontend (Oxlint)
         run: npm run lint
 
+      - name: Run Frontend Unit Tests (Vitest + RTL)
+        run: npm test
+
+      - name: Security Audit (Frontend)
+        run: npm audit --audit-level=high || true
+
       - name: Build Frontend
         run: npm run build
+
+  e2e-smoke:
+    name: E2E Smoke Tests (Playwright)
+    runs-on: ubuntu-24.04
+    needs: [frontend-ci]
+    defaults:
+      run:
+        working-directory: frontend-dev
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: 'frontend-dev/package-lock.json'
+
+      - name: Install Frontend dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build Frontend
+        run: npm run build
+
+      - name: Run E2E Smoke Suite
+        run: npm run test:e2e
 
   docker-validation:
     name: Validate Docker Compose & Build Images

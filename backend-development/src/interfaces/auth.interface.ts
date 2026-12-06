@@ -16,6 +16,11 @@ export interface IAdminPublicProfile {
 export interface ILoginDto {
   email: string;
   password: string;
+  totpCode?: string;
+  sessionMeta?: {
+    ip: string | null;
+    userAgent: string | null;
+  };
 }
 
 export interface IUpdateCredentialsDto {
