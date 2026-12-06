@@ -16,26 +16,9 @@ interface SiteSettingsRow extends RowDataPacket {
 
 export class SettingsRepository implements ISettingsRepository {
   private readonly db: Database;
-  private tableInitialized = false;
 
   constructor(db: Database = Database.getInstance()) {
     this.db = db;
-  }
-
-  private async ensureTable(): Promise<void> {
-    if (this.tableInitialized) {
-      return;
-    }
-    await this.db.getPool().execute(`
-      CREATE TABLE IF NOT EXISTS site_settings (
-        id INT UNSIGNED NOT NULL DEFAULT 1,
-        settings_json JSON NOT NULL,
-        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        PRIMARY KEY (id)
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-    `);
-    this.tableInitialized = true;
   }
 
   private mapRow(row: SiteSettingsRow): SiteSettings {
@@ -81,7 +64,6 @@ export class SettingsRepository implements ISettingsRepository {
   }
 
   public async getSettings(): Promise<SiteSettings | null> {
-    await this.ensureTable();
     const [rows] = await this.db
       .getPool()
       .execute<SiteSettingsRow[]>(
@@ -91,7 +73,6 @@ export class SettingsRepository implements ISettingsRepository {
   }
 
   public async upsertSettings(data: ISiteSettingsData): Promise<SiteSettings> {
-    await this.ensureTable();
     const payload = JSON.stringify(data);
     await this.db.getPool().execute<ResultSetHeader>(
       `INSERT INTO site_settings (id, settings_json)

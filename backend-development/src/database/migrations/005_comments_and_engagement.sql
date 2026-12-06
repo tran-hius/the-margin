@@ -91,3 +91,20 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     ON DELETE SET NULL
     ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Backfill word_count and reading_time_minutes for pre-existing posts
+UPDATE posts
+SET word_count = CASE
+      WHEN TRIM(COALESCE(content, '')) = '' THEN 0
+      ELSE LENGTH(TRIM(content)) - LENGTH(REPLACE(TRIM(content), ' ', '')) + 1
+    END,
+    reading_time_minutes = GREATEST(
+      1,
+      CEIL(
+        (CASE
+          WHEN TRIM(COALESCE(content, '')) = '' THEN 0
+          ELSE LENGTH(TRIM(content)) - LENGTH(REPLACE(TRIM(content), ' ', '')) + 1
+        END) / 200
+      )
+    )
+WHERE word_count = 0 AND content IS NOT NULL AND TRIM(content) <> '';

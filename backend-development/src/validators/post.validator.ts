@@ -24,6 +24,18 @@ const idArrayPreprocessor = (val: unknown): unknown => {
   return val;
 };
 
+const emptyToNull = (val: unknown): unknown => {
+  if (typeof val === 'string' && val.trim() === '') {
+    return null;
+  }
+  return val;
+};
+
+const optionalUrlSchema = z.preprocess(
+  emptyToNull,
+  z.string().trim().url('Invalid canonical URL').max(500).nullable().optional(),
+);
+
 export const postIdParamSchema = z.object({
   params: z.object({
     id: z.coerce.number().int().positive('Post ID must be a positive integer'),
@@ -65,7 +77,7 @@ export const createPostSchema = z.object({
     metaTitle: z.string().trim().max(255).nullable().optional(),
     metaDescription: z.string().trim().max(500).nullable().optional(),
     coverCaption: z.string().trim().max(500).nullable().optional(),
-    canonicalUrl: z.string().trim().max(500).nullable().optional(),
+    canonicalUrl: optionalUrlSchema,
     status: z.enum(['DRAFT', 'PUBLISHED']).default('DRAFT'),
     isFeatured: z.coerce.boolean().optional().default(false),
     seriesName: z.string().trim().max(255).nullable().optional(),
@@ -99,7 +111,7 @@ export const updatePostSchema = z.object({
     metaTitle: z.string().trim().max(255).nullable().optional(),
     metaDescription: z.string().trim().max(500).nullable().optional(),
     coverCaption: z.string().trim().max(500).nullable().optional(),
-    canonicalUrl: z.string().trim().max(500).nullable().optional(),
+    canonicalUrl: optionalUrlSchema,
     status: z.enum(['DRAFT', 'PUBLISHED']).optional(),
     isFeatured: z.boolean().optional(),
     seriesName: z.string().trim().max(255).nullable().optional(),

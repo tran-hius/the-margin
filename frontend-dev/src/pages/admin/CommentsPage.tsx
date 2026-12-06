@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Check,
@@ -11,6 +11,8 @@ import {
   Send,
   CheckSquare,
   Square,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { useBlog } from '../../context/BlogContext';
 import { useToast } from '../../context/ToastContext';
@@ -30,17 +32,30 @@ export const CommentsPage: React.FC = () => {
 
   const [statusFilter, setStatusFilter] = useState<'all' | CommentStatus>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [replyingToId, setReplyingToId] = useState<string | null>(null);
   const [replyContent, setReplyContent] = useState('');
 
-  const { comments, counts, isLoading } = useAdminComments({
-    page: 1,
-    limit: 100,
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim());
+      setPage(1);
+      setSelectedIds([]);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  const { comments, counts, pagination, isLoading } = useAdminComments({
+    page,
+    limit: 20,
     status: statusFilter,
-    search: searchQuery,
+    search: debouncedSearch,
   });
+
+  const totalPages = Math.max(1, pagination?.totalPages ?? 1);
 
   const {
     updateCommentStatus,
@@ -237,6 +252,7 @@ export const CommentsPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setStatusFilter(status);
+                  setPage(1);
                   setSelectedIds([]);
                 }}
                 className={`px-3 py-1 uppercase tracking-wider text-xs font-medium cursor-pointer transition-colors ${
@@ -540,6 +556,40 @@ export const CommentsPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {totalPages > 1 && (
+        <div className="pt-4 border-t border-[#E4E4DC] flex items-center justify-between text-xs font-editorial-mono">
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => {
+              setPage((p) => Math.max(1, p - 1));
+              setSelectedIds([]);
+            }}
+            className="px-3 py-1.5 border border-[#E4E4DC] bg-[#FFFFFF] text-[#111215] hover:border-[#111215] disabled:opacity-40 inline-flex items-center gap-1 cursor-pointer"
+          >
+            <ChevronLeft className="w-3.5 h-3.5" />
+            <span>{isVi ? 'Trang trước' : 'Previous'}</span>
+          </button>
+
+          <span className="text-[#585960]">
+            {isVi ? 'Trang' : 'Page'} {page} / {totalPages}
+          </span>
+
+          <button
+            type="button"
+            disabled={page >= totalPages}
+            onClick={() => {
+              setPage((p) => Math.min(totalPages, p + 1));
+              setSelectedIds([]);
+            }}
+            className="px-3 py-1.5 border border-[#E4E4DC] bg-[#FFFFFF] text-[#111215] hover:border-[#111215] disabled:opacity-40 inline-flex items-center gap-1 cursor-pointer"
+          >
+            <span>{isVi ? 'Trang sau' : 'Next'}</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       <ConfirmDialog
         isOpen={Boolean(deleteTargetId)}

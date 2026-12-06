@@ -12,7 +12,8 @@ import { IPostRepository } from '../repositories/interfaces/IPostRepository.js';
 import { AppError } from '../utils/AppError.js';
 import { logger } from '../utils/Logger.js';
 
-const VIEW_DEDUP_TTL_SECONDS = 24 * 60 * 60; // 24 hours
+const VIEW_BURST_TTL_SECONDS = 60; // 1 minute anti-F5 burst guard
+const VIEW_HLL_TTL_SECONDS = 48 * 60 * 60; // 48 hours for daily HyperLogLog
 
 export class AnalyticsService {
   private readonly analyticsRepository: IAnalyticsRepository;
@@ -78,25 +79,27 @@ export class AnalyticsService {
       userAgent,
     );
 
-    const dedupKey = `analytics:view:dedup:${today}:${post.id}:${fingerprint}`;
+    const burstKey = `analytics:view:burst:${post.id}:${fingerprint}`;
     const hllKey = `analytics:view:hll:${today}:${post.id}`;
 
     let shouldCount = true;
+    let isUnique = false;
 
     try {
       const redis = this.redisClient.getClient();
-      const setResult = await redis.set(
-        dedupKey,
+      const burstResult = await redis.set(
+        burstKey,
         '1',
         'EX',
-        VIEW_DEDUP_TTL_SECONDS,
+        VIEW_BURST_TTL_SECONDS,
         'NX',
       );
-      if (setResult !== 'OK') {
+      if (burstResult !== 'OK') {
         shouldCount = false;
       } else {
-        await redis.pfadd(hllKey, fingerprint);
-        await redis.expire(hllKey, VIEW_DEDUP_TTL_SECONDS * 2);
+        const addedToHll = await redis.pfadd(hllKey, fingerprint);
+        await redis.expire(hllKey, VIEW_HLL_TTL_SECONDS);
+        isUnique = addedToHll === 1;
       }
     } catch (error) {
       logger.warn(
@@ -104,6 +107,7 @@ export class AnalyticsService {
         'Redis view deduplication failed; falling back to direct DB record',
       );
       shouldCount = true;
+      isUnique = false;
     }
 
     if (!shouldCount) {
@@ -121,7 +125,7 @@ export class AnalyticsService {
       this.analyticsRepository.recordDailyView(
         post.id,
         today,
-        true,
+        isUnique,
         referrerDomain,
       ),
     ]);

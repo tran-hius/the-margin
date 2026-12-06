@@ -19,6 +19,13 @@ import { AuditLogService } from './AuditLogService.js';
 
 const COMMENT_RATE_LIMIT_WINDOW_SECONDS = 600; // 10 minutes
 const COMMENT_RATE_LIMIT_MAX = 5;
+const ATOMIC_RATE_LIMIT_LUA = `
+  local current = redis.call('INCR', KEYS[1])
+  if current == 1 then
+    redis.call('EXPIRE', KEYS[1], ARGV[1])
+  end
+  return current
+`;
 
 export interface IAuditActor {
   adminId?: number | null;
@@ -54,10 +61,14 @@ export class CommentService {
     const key = `ratelimit:comment:${ipHash}`;
     try {
       const client = this.redisClient.getClient();
-      const count = await client.incr(key);
-      if (count === 1) {
-        await client.expire(key, COMMENT_RATE_LIMIT_WINDOW_SECONDS);
-      }
+      const count = Number(
+        await client.eval(
+          ATOMIC_RATE_LIMIT_LUA,
+          1,
+          key,
+          COMMENT_RATE_LIMIT_WINDOW_SECONDS,
+        ),
+      );
       if (count > COMMENT_RATE_LIMIT_MAX) {
         throw AppError.tooManyRequests(
           'You are commenting too quickly. Please wait a few minutes and try again.',
@@ -152,7 +163,7 @@ export class CommentService {
           postTitle: post.title,
           authorName: created.authorName,
         },
-        ipAddress: clientIp ?? null,
+        ipAddress: null,
       });
     }
 
@@ -280,7 +291,7 @@ export class CommentService {
       adminId: actor.adminId ?? null,
       action: `comment.bulk_${action.toLowerCase()}`,
       entityType: 'comment',
-      entityId: uniqueIds.join(','),
+      entityId: null,
       metadata: {
         ids: uniqueIds,
         action,
