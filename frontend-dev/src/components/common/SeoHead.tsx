@@ -5,10 +5,12 @@ export interface SeoHeadProps {
   title?: string;
   description?: string;
   ogImage?: string;
+  ogSlug?: string;
   ogType?: 'website' | 'article';
   canonicalPath?: string;
   publishedTime?: string;
   authorName?: string;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
 }
 
 function upsertMeta(
@@ -28,7 +30,11 @@ function upsertMeta(
   el.setAttribute('content', content);
 }
 
-function upsertLink(rel: string, href: string, extra?: Record<string, string>): void {
+function upsertLink(
+  rel: string,
+  href: string,
+  extra?: Record<string, string>,
+): void {
   if (typeof document === 'undefined') return;
   const selector = extra?.type
     ? `link[rel="${rel}"][type="${extra.type}"]`
@@ -51,12 +57,15 @@ export const SeoHead: React.FC<SeoHeadProps> = ({
   title,
   description,
   ogImage,
+  ogSlug,
   ogType = 'website',
   canonicalPath,
   publishedTime,
   authorName,
+  jsonLd,
 }) => {
   const { settings } = useBlog();
+  const serializedJsonLd = jsonLd ? JSON.stringify(jsonLd) : '';
 
   useEffect(() => {
     const resolvedTitle = title
@@ -64,9 +73,12 @@ export const SeoHead: React.FC<SeoHeadProps> = ({
       : settings.seo.defaultTitle || settings.blogName;
     const resolvedDescription =
       description || settings.seo.defaultDescription || settings.description;
-    const resolvedImage = ogImage || settings.seo.ogImage || settings.authorAvatar;
-    const origin =
-      typeof window !== 'undefined' ? window.location.origin : '';
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const resolvedImage =
+      ogImage ||
+      (ogSlug ? `${origin}/api/v1/og/${encodeURIComponent(ogSlug)}.png` : '') ||
+      settings.seo.ogImage ||
+      settings.authorAvatar;
     const resolvedUrl = canonicalPath
       ? `${origin}${canonicalPath}`
       : typeof window !== 'undefined'
@@ -103,14 +115,32 @@ export const SeoHead: React.FC<SeoHeadProps> = ({
       type: 'application/rss+xml',
       title: `${settings.blogName} RSS Feed`,
     });
+
+    const scriptSelector = 'script[type="application/ld+json"][data-margin-seo="true"]';
+    const existingScript =
+      document.head.querySelector<HTMLScriptElement>(scriptSelector);
+
+    if (serializedJsonLd) {
+      const script = existingScript || document.createElement('script');
+      script.type = 'application/ld+json';
+      script.setAttribute('data-margin-seo', 'true');
+      script.textContent = serializedJsonLd;
+      if (!existingScript) {
+        document.head.appendChild(script);
+      }
+    } else if (existingScript) {
+      existingScript.remove();
+    }
   }, [
     title,
     description,
     ogImage,
+    ogSlug,
     ogType,
     canonicalPath,
     publishedTime,
     authorName,
+    serializedJsonLd,
     settings,
   ]);
 

@@ -1,5 +1,45 @@
 import { API_CONFIG } from '../config/api.config';
-import type { BlogSettings, PostRevision } from '../types/blog';
+import type {
+  AnalyticsDashboardData,
+  AnalyticsRange,
+  AuditLogEntry,
+  BlogSettings,
+  PostRevision,
+} from '../types/blog';
+
+export type BackendCommentStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SPAM';
+
+export interface BackendComment {
+  id: number;
+  postId: number;
+  parentId: number | null;
+  authorName: string;
+  authorEmail?: string;
+  authorAvatar: string | null;
+  content: string;
+  status: BackendCommentStatus;
+  isAdminReply: boolean;
+  postTitle?: string;
+  postSlug?: string;
+  createdAt: string;
+  updatedAt: string;
+  replies?: BackendComment[];
+}
+
+export interface BackendCommentStatusCounts {
+  total: number;
+  PENDING: number;
+  APPROVED: number;
+  REJECTED: number;
+  SPAM: number;
+}
+
+export interface BackendRecordViewResult {
+  postId: number;
+  slug: string;
+  viewsCount: number;
+  counted: boolean;
+}
 
 export interface BackendSiteSettings extends BlogSettings {
   updatedAt?: string;
@@ -16,6 +56,7 @@ export interface BackendApiSuccess<T> {
       total: number;
       totalPages: number;
     };
+    counts?: BackendCommentStatusCounts;
   };
 }
 
@@ -51,10 +92,17 @@ export interface BackendPost {
   content: string;
   coverImage: string | null;
   coverImagePublicId: string | null;
+  metaTitle?: string | null;
+  metaDescription?: string | null;
+  coverCaption?: string | null;
+  canonicalUrl?: string | null;
   status: 'DRAFT' | 'SCHEDULED' | 'PUBLISHED' | 'ARCHIVED';
   isFeatured?: boolean;
   seriesName?: string | null;
   seriesOrder?: number | null;
+  viewsCount?: number;
+  wordCount?: number;
+  readingTimeMinutes?: number;
   publishedAt: string | null;
   scheduledAt?: string | null;
   createdAt: string;
@@ -72,7 +120,7 @@ export interface BackendPostQueryParams {
   categoryId?: number;
   tagSlug?: string;
   tagId?: number;
-  sortBy?: 'created_at' | 'published_at' | 'title';
+  sortBy?: 'created_at' | 'published_at' | 'title' | 'views_count';
   sortOrder?: 'ASC' | 'DESC';
 }
 
@@ -547,6 +595,10 @@ class ApiClient {
     excerpt?: string | null;
     content: string;
     coverImage?: string | null;
+    metaTitle?: string | null;
+    metaDescription?: string | null;
+    coverCaption?: string | null;
+    canonicalUrl?: string | null;
     status: 'DRAFT' | 'SCHEDULED' | 'PUBLISHED' | 'ARCHIVED';
     scheduledAt?: string | null;
     isFeatured?: boolean;
@@ -573,6 +625,10 @@ class ApiClient {
       excerpt?: string | null;
       content?: string;
       coverImage?: string | null;
+      metaTitle?: string | null;
+      metaDescription?: string | null;
+      coverCaption?: string | null;
+      canonicalUrl?: string | null;
       status?: 'DRAFT' | 'SCHEDULED' | 'PUBLISHED' | 'ARCHIVED';
       scheduledAt?: string | null;
       isFeatured?: boolean;
@@ -590,6 +646,183 @@ class ApiClient {
       },
     );
     return res.data;
+  }
+
+  public async recordPostView(
+    slug: string,
+    referrer?: string,
+  ): Promise<BackendRecordViewResult> {
+    const res = await this.request<BackendRecordViewResult>(
+      API_CONFIG.endpoints.posts.recordView(slug),
+      {
+        method: 'POST',
+        body: JSON.stringify(referrer ? { referrer } : {}),
+        skipAuthRefresh: true,
+      },
+    );
+    return res.data;
+  }
+
+  // --- Comments API ---
+  public async getPostComments(
+    postId: string | number,
+  ): Promise<BackendComment[]> {
+    const res = await this.request<BackendComment[]>(
+      API_CONFIG.endpoints.posts.comments(postId),
+      { method: 'GET', skipAuthRefresh: true },
+    );
+    return res.data;
+  }
+
+  public async submitPostComment(
+    postId: string | number,
+    data: {
+      parentId?: number | null;
+      authorName: string;
+      authorEmail: string;
+      content: string;
+      website?: string;
+    },
+  ): Promise<BackendComment> {
+    const res = await this.request<BackendComment>(
+      API_CONFIG.endpoints.posts.comments(postId),
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+        skipAuthRefresh: true,
+      },
+    );
+    return res.data;
+  }
+
+  public async getAdminComments(params?: {
+    page?: number;
+    limit?: number;
+    status?: BackendCommentStatus;
+    postId?: number;
+    search?: string;
+  }): Promise<{
+    items: BackendComment[];
+    pagination?: {
+      page: number;
+      limit: number;
+      total: number;
+      totalPages: number;
+    };
+    counts?: BackendCommentStatusCounts;
+  }> {
+    const res = await this.request<BackendComment[]>(
+      API_CONFIG.endpoints.comments.base,
+      {
+        method: 'GET',
+        query: {
+          page: params?.page ?? 1,
+          limit: params?.limit ?? 50,
+          status: params?.status,
+          postId: params?.postId,
+          search: params?.search,
+        },
+      },
+    );
+    return {
+      items: res.data,
+      pagination: res.meta?.pagination,
+      counts: res.meta?.counts,
+    };
+  }
+
+  public async updateCommentStatus(
+    id: string | number,
+    status: BackendCommentStatus,
+  ): Promise<BackendComment> {
+    const res = await this.request<BackendComment>(
+      API_CONFIG.endpoints.comments.status(id),
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      },
+    );
+    return res.data;
+  }
+
+  public async replyToComment(
+    id: string | number,
+    data: { content: string; authorName?: string; authorAvatar?: string | null },
+  ): Promise<BackendComment> {
+    const res = await this.request<BackendComment>(
+      API_CONFIG.endpoints.comments.reply(id),
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      },
+    );
+    return res.data;
+  }
+
+  public async bulkModerateComments(
+    ids: number[],
+    action: 'APPROVE' | 'REJECT' | 'SPAM' | 'DELETE',
+  ): Promise<{ affected: number }> {
+    const res = await this.request<{ affected: number }>(
+      API_CONFIG.endpoints.comments.bulk,
+      {
+        method: 'POST',
+        body: JSON.stringify({ ids, action }),
+      },
+    );
+    return res.data;
+  }
+
+  public async deleteComment(id: string | number): Promise<void> {
+    await this.request<null>(API_CONFIG.endpoints.comments.byId(id), {
+      method: 'DELETE',
+    });
+  }
+
+  // --- Admin Analytics & Audit Logs API ---
+  public async getAnalytics(
+    range: AnalyticsRange = '7d',
+  ): Promise<AnalyticsDashboardData> {
+    const res = await this.request<AnalyticsDashboardData>(
+      API_CONFIG.endpoints.admin.analytics,
+      {
+        method: 'GET',
+        query: { range },
+      },
+    );
+    return res.data;
+  }
+
+  public async getAuditLogs(params?: {
+    page?: number;
+    limit?: number;
+    action?: string;
+    entityType?: string;
+  }): Promise<{
+    items: AuditLogEntry[];
+    pagination?: {
+      page: number;
+      limit: number;
+      total: number;
+      totalPages: number;
+    };
+  }> {
+    const res = await this.request<AuditLogEntry[]>(
+      API_CONFIG.endpoints.admin.auditLogs,
+      {
+        method: 'GET',
+        query: {
+          page: params?.page ?? 1,
+          limit: params?.limit ?? 20,
+          action: params?.action,
+          entityType: params?.entityType,
+        },
+      },
+    );
+    return {
+      items: res.data,
+      pagination: res.meta?.pagination,
+    };
   }
 
   public async publishPost(id: string | number): Promise<BackendPost> {

@@ -24,6 +24,18 @@ const idArrayPreprocessor = (val: unknown): unknown => {
   return val;
 };
 
+const emptyToNull = (val: unknown): unknown => {
+  if (typeof val === 'string' && val.trim() === '') {
+    return null;
+  }
+  return val;
+};
+
+const optionalUrlSchema = z.preprocess(
+  emptyToNull,
+  z.string().trim().url('Invalid canonical URL').max(500).nullable().optional(),
+);
+
 export const postIdParamSchema = z.object({
   params: z.object({
     id: z.coerce.number().int().positive('Post ID must be a positive integer'),
@@ -52,7 +64,9 @@ export const postQuerySchema = z.object({
     categoryId: z.coerce.number().int().positive().optional(),
     tagSlug: z.string().trim().optional(),
     tagId: z.coerce.number().int().positive().optional(),
-    sortBy: z.enum(['created_at', 'published_at', 'title']).optional(),
+    sortBy: z
+      .enum(['created_at', 'published_at', 'title', 'views_count'])
+      .optional(),
     sortOrder: z.enum(['ASC', 'DESC']).optional(),
     lang: z.string().trim().optional(),
   }),
@@ -66,6 +80,10 @@ export const createPostSchema = z.object({
     content: z.string().min(1, 'Content is required'),
     coverImage: z.string().url('Invalid cover image URL').nullable().optional(),
     coverImagePublicId: z.string().trim().max(255).nullable().optional(),
+    metaTitle: z.string().trim().max(255).nullable().optional(),
+    metaDescription: z.string().trim().max(500).nullable().optional(),
+    coverCaption: z.string().trim().max(500).nullable().optional(),
+    canonicalUrl: optionalUrlSchema,
     status: z
       .enum(['DRAFT', 'SCHEDULED', 'PUBLISHED', 'ARCHIVED'])
       .default('DRAFT'),
@@ -99,6 +117,10 @@ export const updatePostSchema = z.object({
     content: z.string().min(1).optional(),
     coverImage: z.string().url('Invalid cover image URL').nullable().optional(),
     coverImagePublicId: z.string().trim().max(255).nullable().optional(),
+    metaTitle: z.string().trim().max(255).nullable().optional(),
+    metaDescription: z.string().trim().max(500).nullable().optional(),
+    coverCaption: z.string().trim().max(500).nullable().optional(),
+    canonicalUrl: optionalUrlSchema,
     status: z.enum(['DRAFT', 'SCHEDULED', 'PUBLISHED', 'ARCHIVED']).optional(),
     scheduledAt: z.string().datetime().nullable().optional(),
     isFeatured: z.boolean().optional(),

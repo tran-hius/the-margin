@@ -21,17 +21,16 @@ import {
 import { useBlog } from '../context/BlogContext';
 import { useToast } from '../context/ToastContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useAuth } from '../hooks/useAuth';
+import { useAdminComments } from '../hooks/useComments';
 
 export const AdminLayout: React.FC = () => {
-  const {
-    settings,
-    comments,
-    posts,
+  const { settings, posts } = useBlog();
+  const { isAuthenticated, adminProfile, loginAdmin, logoutAdmin } = useAuth();
+  const { counts: commentCounts } = useAdminComments(
+    { page: 1, limit: 1 },
     isAuthenticated,
-    adminProfile,
-    loginAdmin,
-    logoutAdmin,
-  } = useBlog();
+  );
   const { showToast } = useToast();
   const { language, toggleLanguage, t } = useLanguage();
   const location = useLocation();
@@ -41,9 +40,7 @@ export const AdminLayout: React.FC = () => {
   const [password, setPassword] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
-  const pendingCommentsCount = comments.filter(
-    (c) => c.status === 'pending',
-  ).length;
+  const pendingCommentsCount = commentCounts.pending;
   const draftPostsCount = posts.filter((p) => p.status === 'draft').length;
 
   const navItems = [

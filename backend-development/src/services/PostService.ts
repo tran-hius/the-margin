@@ -37,6 +37,19 @@ export class PostService {
     this.cache = cache;
   }
 
+  private computeReadingStats(content: string): {
+    wordCount: number;
+    readingTimeMinutes: number;
+  } {
+    const plain = content
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/[#>*_`~[\]()]/g, ' ')
+      .trim();
+    const wordCount = plain ? plain.split(/\s+/).filter(Boolean).length : 0;
+    const readingTimeMinutes = Math.max(1, Math.ceil(wordCount / 200));
+    return { wordCount, readingTimeMinutes };
+  }
+
   private async validateCategoryAndTagIds(
     categoryIds?: number[],
     tagIds?: number[],
@@ -163,6 +176,9 @@ export class PostService {
       throw AppError.badRequest('A valid future scheduledAt datetime is required for SCHEDULED posts');
     }
     const publishedAt = status === 'PUBLISHED' ? new Date() : null;
+    const { wordCount, readingTimeMinutes } = this.computeReadingStats(
+      dto.content,
+    );
 
     const created = await this.postRepository.create({
       title,
@@ -171,10 +187,16 @@ export class PostService {
       content: dto.content,
       coverImage,
       coverImagePublicId,
+      metaTitle: dto.metaTitle?.trim() || null,
+      metaDescription: dto.metaDescription?.trim() || null,
+      coverCaption: dto.coverCaption?.trim() || null,
+      canonicalUrl: dto.canonicalUrl?.trim() || null,
       status,
       isFeatured: Boolean(dto.isFeatured),
       seriesName: dto.seriesName?.trim() || null,
       seriesOrder: dto.seriesOrder ?? null,
+      wordCount,
+      readingTimeMinutes,
       publishedAt,
       scheduledAt,
       categoryIds: dto.categoryIds ?? [],
@@ -269,6 +291,24 @@ export class PostService {
         : existing.seriesName;
     const nextSeriesOrder =
       dto.seriesOrder !== undefined ? dto.seriesOrder : existing.seriesOrder;
+    const nextMetaTitle =
+      dto.metaTitle !== undefined
+        ? dto.metaTitle?.trim() || null
+        : existing.metaTitle;
+    const nextMetaDescription =
+      dto.metaDescription !== undefined
+        ? dto.metaDescription?.trim() || null
+        : existing.metaDescription;
+    const nextCoverCaption =
+      dto.coverCaption !== undefined
+        ? dto.coverCaption?.trim() || null
+        : existing.coverCaption;
+    const nextCanonicalUrl =
+      dto.canonicalUrl !== undefined
+        ? dto.canonicalUrl?.trim() || null
+        : existing.canonicalUrl;
+    const { wordCount, readingTimeMinutes } =
+      this.computeReadingStats(nextContent);
 
     // Save a revision snapshot when content/title/excerpt changes
     if (
@@ -290,10 +330,16 @@ export class PostService {
       content: nextContent,
       coverImage,
       coverImagePublicId,
+      metaTitle: nextMetaTitle,
+      metaDescription: nextMetaDescription,
+      coverCaption: nextCoverCaption,
+      canonicalUrl: nextCanonicalUrl,
       status,
       isFeatured: nextIsFeatured,
       seriesName: nextSeriesName,
       seriesOrder: nextSeriesOrder,
+      wordCount,
+      readingTimeMinutes,
       publishedAt,
       scheduledAt,
       categoryIds: dto.categoryIds,

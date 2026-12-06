@@ -1,16 +1,22 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Search, Menu, X, Globe, Sun, BookOpen, Moon, Rss } from 'lucide-react';
+import { Search, Menu, X, Globe, Sun, BookOpen, Moon, Rss, Bookmark } from 'lucide-react';
 import { useBlog } from '../../context/BlogContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useReaderStorage } from '../../lib/readerStorage';
 
 export type EditorialTheme = 'light' | 'sepia' | 'dark';
 
 const THEME_STORAGE_KEY = 'vibe_blog_editorial_theme_v1';
 
-export const Header: React.FC = () => {
+interface HeaderProps {
+  onOpenCommandPalette?: () => void;
+}
+
+export const Header: React.FC<HeaderProps> = ({ onOpenCommandPalette }) => {
   const { settings } = useBlog();
   const { language, toggleLanguage, t } = useLanguage();
+  const { bookmarks } = useReaderStorage();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [theme, setTheme] = useState<EditorialTheme>(() => {
@@ -34,6 +40,17 @@ export const Header: React.FC = () => {
     }
   }, [theme]);
 
+  useEffect(() => {
+    const onThemeSync = (e: Event) => {
+      const next = (e as CustomEvent<EditorialTheme>).detail;
+      if (next === 'light' || next === 'sepia' || next === 'dark') {
+        setTheme(next);
+      }
+    };
+    window.addEventListener('margin:theme-change', onThemeSync);
+    return () => window.removeEventListener('margin:theme-change', onThemeSync);
+  }, []);
+
   const cycleTheme = () => {
     setTheme((prev) =>
       prev === 'light' ? 'sepia' : prev === 'sepia' ? 'dark' : 'light',
@@ -53,13 +70,17 @@ export const Header: React.FC = () => {
 
   const navLinks = [
     { label: t('nav.journal'), href: '/blog' },
+    { label: language === 'vi' ? 'Chuyên Đề' : 'Series', href: '/series' },
+    { label: language === 'vi' ? 'Lưu Trữ' : 'Archive', href: '/archive' },
     { label: t('nav.about'), href: '/about' },
-    { label: t('nav.search'), href: '/search' },
   ];
 
   const isActive = (path: string) => {
     if (path === '/blog') {
       return location.pathname.startsWith('/blog');
+    }
+    if (path === '/series') {
+      return location.pathname.startsWith('/series');
     }
     return location.pathname === path;
   };
@@ -104,14 +125,42 @@ export const Header: React.FC = () => {
               );
             })}
 
-            {/* Search shortcut */}
+            {/* Command Palette / Search shortcut */}
+            {onOpenCommandPalette ? (
+              <button
+                type="button"
+                onClick={onOpenCommandPalette}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-editorial-mono text-[#585960] hover:text-[#111215] bg-[#FFFFFF] border border-[#E4E4DC] hover:border-[#111215] transition-colors cursor-pointer"
+                title={language === 'vi' ? 'Tìm nhanh (Ctrl+K)' : 'Quick search (Ctrl+K)'}
+                aria-label="Open Command Palette"
+              >
+                <Search className="w-3.5 h-3.5" />
+                <kbd className="text-[10px]">Ctrl K</kbd>
+              </button>
+            ) : (
+              <Link
+                to="/search"
+                className="text-[#585960] hover:text-[#111215] p-1 transition-colors"
+                title={t('nav.search')}
+                aria-label="Search"
+              >
+                <Search className="w-4 h-4" />
+              </Link>
+            )}
+
+            {/* Reading List shortcut */}
             <Link
-              to="/search"
-              className="text-[#585960] hover:text-[#111215] p-1 transition-colors"
-              title={t('nav.search')}
-              aria-label="Search"
+              to="/reading-list"
+              className="relative text-[#585960] hover:text-[#C93B2B] p-1 transition-colors"
+              title={language === 'vi' ? 'Danh Sách Đọc' : 'Reading List'}
+              aria-label="Reading List"
             >
-              <Search className="w-4 h-4" />
+              <Bookmark className="w-4 h-4" />
+              {bookmarks.length > 0 && (
+                <span className="absolute -top-1 -right-1.5 min-w-[15px] h-[15px] px-1 bg-[#C93B2B] text-white text-[9px] font-editorial-mono font-bold flex items-center justify-center">
+                  {bookmarks.length}
+                </span>
+              )}
             </Link>
 
             {/* RSS Feed Link */}

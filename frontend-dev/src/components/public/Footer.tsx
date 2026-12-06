@@ -82,9 +82,24 @@ export const Footer: React.FC = () => {
                   {t('footer.allEssays')}
                 </Link>
               </li>
+              <li>
+                <Link to="/archive" className="hover:text-[#C93B2B] transition-colors">
+                  Archive
+                </Link>
+              </li>
+              <li>
+                <Link to="/series" className="hover:text-[#C93B2B] transition-colors">
+                  Series
+                </Link>
+              </li>
+              <li>
+                <Link to="/reading-list" className="hover:text-[#C93B2B] transition-colors">
+                  Reading List
+                </Link>
+              </li>
               {categories.map((cat) => (
                 <li key={cat.id}>
-                  <Link to={`/blog?category=${cat.id}`} className="hover:text-[#C93B2B] transition-colors">
+                  <Link to={`/categories/${cat.slug}`} className="hover:text-[#C93B2B] transition-colors">
                     {cat.name}
                   </Link>
                 </li>
