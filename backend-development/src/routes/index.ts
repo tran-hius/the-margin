@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { createAuthRouter } from '../routers/auth.routes.js';
 import { createCategoryRouter } from '../routers/category.routes.js';
+import { createNewsletterRouter } from '../routers/newsletter.routes.js';
 import { createPostRouter } from '../routers/post.routes.js';
 import { createSettingsRouter } from '../routers/settings.routes.js';
 import { createSyndicationRouter } from '../routers/syndication.routes.js';
@@ -17,6 +18,7 @@ export function createApiRouter(): Router {
   router.use('/uploads', createUploadRouter());
   router.use('/settings', createSettingsRouter());
   router.use('/feed', createSyndicationRouter());
+  router.use('/newsletter', createNewsletterRouter());
 
   return router;
 }

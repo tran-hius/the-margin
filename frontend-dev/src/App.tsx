@@ -13,6 +13,8 @@ import { BlogListingPage } from './pages/public/BlogListingPage';
 import { ArticleDetailPage } from './pages/public/ArticleDetailPage';
 import { AboutPage } from './pages/public/AboutPage';
 import { SearchPage } from './pages/public/SearchPage';
+import { DraftPreviewPage } from './pages/public/DraftPreviewPage';
+import { NewsletterStatusPage } from './pages/public/NewsletterStatusPage';
 
 // Admin Pages
 import { DashboardOverviewPage } from './pages/admin/DashboardOverviewPage';
@@ -23,6 +25,7 @@ import { CategoriesPage } from './pages/admin/CategoriesPage';
 import { TagsPage } from './pages/admin/TagsPage';
 import { MediaLibraryPage } from './pages/admin/MediaLibraryPage';
 import { CommentsPage } from './pages/admin/CommentsPage';
+import { SubscribersPage } from './pages/admin/SubscribersPage';
 import { SettingsPage } from './pages/admin/SettingsPage';
 
 // 404 Page
@@ -65,6 +68,9 @@ export function App() {
                 <Route path="blog/:slug" element={<ArticleDetailPage />} />
                 <Route path="about" element={<AboutPage />} />
                 <Route path="search" element={<SearchPage />} />
+                <Route path="preview/:token" element={<DraftPreviewPage />} />
+                <Route path="newsletter/confirm/:token" element={<NewsletterStatusPage action="confirm" />} />
+                <Route path="newsletter/unsubscribe/:token" element={<NewsletterStatusPage action="unsubscribe" />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
 
@@ -78,6 +84,7 @@ export function App() {
                 <Route path="tags" element={<TagsPage />} />
                 <Route path="media" element={<MediaLibraryPage />} />
                 <Route path="comments" element={<CommentsPage />} />
+                <Route path="subscribers" element={<SubscribersPage />} />
                 <Route path="settings" element={<SettingsPage />} />
               </Route>
             </Routes>

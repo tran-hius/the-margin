@@ -1,4 +1,4 @@
-export type PostStatus = 'published' | 'draft' | 'archived';
+export type PostStatus = 'published' | 'draft' | 'scheduled' | 'archived';
 
 export interface Author {
   name: string;
@@ -35,6 +35,7 @@ export interface Post {
   author: Author;
   status: PostStatus;
   publishedAt: string; // ISO date string
+  scheduledAt?: string; // ISO date string
   updatedAt: string;
   readingTime: string;
   views: number;

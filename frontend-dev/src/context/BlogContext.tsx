@@ -969,7 +969,13 @@ export const BlogProvider: React.FC<{ children: React.ReactNode }> = ({
         : fallbackCategoryId;
       const postTagNames = bPost.tags?.map((t) => t.name) ?? [];
       const status: PostStatus =
-        bPost.status === 'PUBLISHED' ? 'published' : 'draft';
+        bPost.status === 'PUBLISHED'
+          ? 'published'
+          : bPost.status === 'SCHEDULED'
+            ? 'scheduled'
+            : bPost.status === 'ARCHIVED'
+              ? 'archived'
+              : 'draft';
       const subtitle = bPost.excerpt ?? '';
 
       return {
@@ -991,6 +997,7 @@ export const BlogProvider: React.FC<{ children: React.ReactNode }> = ({
         },
         status,
         publishedAt: bPost.publishedAt ?? bPost.createdAt,
+        scheduledAt: bPost.scheduledAt ?? undefined,
         updatedAt: bPost.updatedAt,
         readingTime: estimateReadingTime(bPost.content, language),
         views: 1240 + (bPost.id * 317) % 2500,
@@ -1328,7 +1335,15 @@ export const BlogProvider: React.FC<{ children: React.ReactNode }> = ({
             excerpt: postData.subtitle || null,
             content: postData.content,
             coverImage: postData.coverImage || null,
-            status: postData.status === 'published' ? 'PUBLISHED' : 'DRAFT',
+            status:
+              postData.status === 'published'
+                ? 'PUBLISHED'
+                : postData.status === 'scheduled'
+                  ? 'SCHEDULED'
+                  : postData.status === 'archived'
+                    ? 'ARCHIVED'
+                    : 'DRAFT',
+            scheduledAt: postData.scheduledAt ?? null,
             isFeatured: postData.featured,
             seriesName: postData.seriesName || null,
             seriesOrder: postData.seriesOrder ?? null,
@@ -1400,8 +1415,16 @@ export const BlogProvider: React.FC<{ children: React.ReactNode }> = ({
               status: changes.status
                 ? changes.status === 'published'
                   ? 'PUBLISHED'
-                  : 'DRAFT'
+                  : changes.status === 'scheduled'
+                    ? 'SCHEDULED'
+                    : changes.status === 'archived'
+                      ? 'ARCHIVED'
+                      : 'DRAFT'
                 : undefined,
+              scheduledAt:
+                changes.scheduledAt !== undefined
+                  ? changes.scheduledAt || null
+                  : undefined,
               isFeatured: changes.featured,
               seriesName:
                 changes.seriesName !== undefined

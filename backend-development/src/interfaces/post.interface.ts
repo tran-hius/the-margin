@@ -24,6 +24,7 @@ export interface IPostProps {
   seriesName: string | null;
   seriesOrder: number | null;
   publishedAt: Date | null;
+  scheduledAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
   categories?: ICategoryProps[];
@@ -39,6 +40,7 @@ export interface ICreatePostDto {
   coverImagePublicId?: string | null;
   coverImageBuffer?: Buffer;
   status?: PostStatus;
+  scheduledAt?: Date | string | null;
   isFeatured?: boolean;
   seriesName?: string | null;
   seriesOrder?: number | null;
@@ -55,6 +57,7 @@ export interface IUpdatePostDto {
   coverImagePublicId?: string | null;
   coverImageBuffer?: Buffer;
   status?: PostStatus;
+  scheduledAt?: Date | string | null;
   isFeatured?: boolean;
   seriesName?: string | null;
   seriesOrder?: number | null;

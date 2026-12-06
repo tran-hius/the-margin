@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import {
   ICreatePostDto,
   IPostProps,
@@ -154,6 +155,13 @@ export class PostService {
     }
 
     const status = dto.status ?? 'DRAFT';
+    const scheduledAt =
+      status === 'SCHEDULED' && dto.scheduledAt
+        ? new Date(dto.scheduledAt)
+        : null;
+    if (status === 'SCHEDULED' && (!scheduledAt || Number.isNaN(scheduledAt.getTime()))) {
+      throw AppError.badRequest('A valid future scheduledAt datetime is required for SCHEDULED posts');
+    }
     const publishedAt = status === 'PUBLISHED' ? new Date() : null;
 
     const created = await this.postRepository.create({
@@ -168,6 +176,7 @@ export class PostService {
       seriesName: dto.seriesName?.trim() || null,
       seriesOrder: dto.seriesOrder ?? null,
       publishedAt,
+      scheduledAt,
       categoryIds: dto.categoryIds ?? [],
       tagIds: dto.tagIds ?? [],
     });
@@ -228,10 +237,24 @@ export class PostService {
 
     const status = dto.status ?? existing.status;
     let publishedAt = existing.publishedAt;
-    if (status === 'PUBLISHED' && !publishedAt) {
-      publishedAt = new Date();
-    } else if (status === 'DRAFT') {
+    let scheduledAt =
+      dto.scheduledAt !== undefined
+        ? dto.scheduledAt
+          ? new Date(dto.scheduledAt)
+          : null
+        : existing.scheduledAt;
+
+    if (status === 'PUBLISHED') {
+      if (!publishedAt) publishedAt = new Date();
+      scheduledAt = null;
+    } else if (status === 'DRAFT' || status === 'ARCHIVED') {
+      if (status === 'DRAFT') publishedAt = null;
+      scheduledAt = null;
+    } else if (status === 'SCHEDULED') {
       publishedAt = null;
+      if (!scheduledAt || Number.isNaN(scheduledAt.getTime())) {
+        throw AppError.badRequest('A valid scheduledAt datetime is required for SCHEDULED posts');
+      }
     }
 
     const nextExcerpt =
@@ -272,6 +295,7 @@ export class PostService {
       seriesName: nextSeriesName,
       seriesOrder: nextSeriesOrder,
       publishedAt,
+      scheduledAt,
       categoryIds: dto.categoryIds,
       tagIds: dto.tagIds,
     });
@@ -359,5 +383,37 @@ export class PostService {
     }
 
     await this.cache.invalidatePostsCache(existing.slug);
+  }
+
+  public async createPreviewToken(
+    postId: number,
+  ): Promise<{ token: string; expiresAt: string; previewPath: string }> {
+    const existing = await this.postRepository.findById(postId);
+    if (!existing) {
+      throw AppError.notFound('Post not found');
+    }
+    const token = crypto.randomBytes(24).toString('hex');
+    const ttlSeconds = 48 * 60 * 60; // 48 hours
+    await this.cache.set(`preview:token:${token}`, { postId }, ttlSeconds);
+    const expiresAt = new Date(Date.now() + ttlSeconds * 1000).toISOString();
+    return {
+      token,
+      expiresAt,
+      previewPath: `/preview/${token}`,
+    };
+  }
+
+  public async getPostByPreviewToken(token: string): Promise<IPostProps> {
+    const payload = await this.cache.get<{ postId: number }>(
+      `preview:token:${token}`,
+    );
+    if (!payload?.postId) {
+      throw AppError.notFound('Preview link is invalid or has expired');
+    }
+    const post = await this.postRepository.findById(payload.postId);
+    if (!post) {
+      throw AppError.notFound('Post not found');
+    }
+    return post.toJSON();
   }
 }

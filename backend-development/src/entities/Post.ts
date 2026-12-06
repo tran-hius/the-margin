@@ -16,6 +16,7 @@ export class Post {
   public readonly seriesName: string | null;
   public readonly seriesOrder: number | null;
   public readonly publishedAt: Date | null;
+  public readonly scheduledAt: Date | null;
   public readonly createdAt: Date;
   public readonly updatedAt: Date;
   public readonly categories: ICategoryProps[];
@@ -34,6 +35,7 @@ export class Post {
     this.seriesName = props.seriesName ?? null;
     this.seriesOrder = props.seriesOrder ?? null;
     this.publishedAt = props.publishedAt;
+    this.scheduledAt = props.scheduledAt ?? null;
     this.createdAt = props.createdAt;
     this.updatedAt = props.updatedAt;
     this.categories = props.categories ?? [];
@@ -58,6 +60,7 @@ export class Post {
       seriesName: this.seriesName,
       seriesOrder: this.seriesOrder,
       publishedAt: this.publishedAt,
+      scheduledAt: this.scheduledAt,
       createdAt: this.createdAt,
       updatedAt: this.updatedAt,
       categories: this.categories,

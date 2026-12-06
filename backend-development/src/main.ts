@@ -4,6 +4,7 @@ import { Database } from './database/Database.js';
 import { runMigrations } from './database/migrate.js';
 import { seedAdmin } from './database/seed.js';
 import { RedisClient } from './redis/RedisClient.js';
+import { SchedulerService } from './services/SchedulerService.js';
 import { logger } from './utils/Logger.js';
 
 async function bootstrap(): Promise<void> {
@@ -27,6 +28,9 @@ async function bootstrap(): Promise<void> {
   await seedAdmin();
 
   const application = new App();
+  const scheduler = new SchedulerService();
+  scheduler.start();
+
   const server = application.app.listen(env.port, () => {
     logger.info(
       { port: env.port, env: env.nodeEnv },
@@ -36,6 +40,7 @@ async function bootstrap(): Promise<void> {
 
   const gracefulShutdown = async (signal: string): Promise<void> => {
     logger.info({ signal }, 'Received shutdown signal. Closing resources...');
+    scheduler.stop();
     server.close(async () => {
       try {
         await Promise.all([db.disconnect(), redis.disconnect()]);

@@ -51,11 +51,12 @@ export interface BackendPost {
   content: string;
   coverImage: string | null;
   coverImagePublicId: string | null;
-  status: 'DRAFT' | 'PUBLISHED';
+  status: 'DRAFT' | 'SCHEDULED' | 'PUBLISHED' | 'ARCHIVED';
   isFeatured?: boolean;
   seriesName?: string | null;
   seriesOrder?: number | null;
   publishedAt: string | null;
+  scheduledAt?: string | null;
   createdAt: string;
   updatedAt: string;
   categories?: BackendCategory[];
@@ -65,7 +66,7 @@ export interface BackendPost {
 export interface BackendPostQueryParams {
   page?: number;
   limit?: number;
-  status?: 'DRAFT' | 'PUBLISHED';
+  status?: 'DRAFT' | 'SCHEDULED' | 'PUBLISHED' | 'ARCHIVED';
   search?: string;
   categorySlug?: string;
   categoryId?: number;
@@ -546,7 +547,8 @@ class ApiClient {
     excerpt?: string | null;
     content: string;
     coverImage?: string | null;
-    status: 'DRAFT' | 'PUBLISHED';
+    status: 'DRAFT' | 'SCHEDULED' | 'PUBLISHED' | 'ARCHIVED';
+    scheduledAt?: string | null;
     isFeatured?: boolean;
     seriesName?: string | null;
     seriesOrder?: number | null;
@@ -571,7 +573,8 @@ class ApiClient {
       excerpt?: string | null;
       content?: string;
       coverImage?: string | null;
-      status?: 'DRAFT' | 'PUBLISHED';
+      status?: 'DRAFT' | 'SCHEDULED' | 'PUBLISHED' | 'ARCHIVED';
+      scheduledAt?: string | null;
       isFeatured?: boolean;
       seriesName?: string | null;
       seriesOrder?: number | null;

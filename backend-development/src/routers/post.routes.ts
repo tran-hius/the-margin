@@ -15,6 +15,7 @@ import {
   postIdParamSchema,
   postQuerySchema,
   postSlugParamSchema,
+  previewTokenParamSchema,
   updatePostSchema,
 } from '../validators/post.validator.js';
 
@@ -45,6 +46,12 @@ export function createPostRouter(): Router {
     asyncHandler(postController.getPublishedPostBySlug),
   );
 
+  router.get(
+    '/preview/:token',
+    validateRequest(previewTokenParamSchema),
+    asyncHandler(postController.getPostByPreviewToken),
+  );
+
   // Admin Management Endpoints
   router.get(
     '/admin/all',
@@ -68,6 +75,14 @@ export function createPostRouter(): Router {
     authorize('ADMIN'),
     validateRequest(createPostRevisionSchema),
     asyncHandler(postController.createPostRevision),
+  );
+
+  router.post(
+    '/:id/preview-token',
+    authenticate,
+    authorize('ADMIN'),
+    validateRequest(postIdParamSchema),
+    asyncHandler(postController.createPreviewToken),
   );
 
   router.get(

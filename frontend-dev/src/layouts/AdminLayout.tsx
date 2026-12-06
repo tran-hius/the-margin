@@ -8,6 +8,7 @@ import {
   Tags,
   Image as ImageIcon,
   MessageSquare,
+  Mail,
   Settings,
   ExternalLink,
   Menu,
@@ -63,6 +64,11 @@ export const AdminLayout: React.FC = () => {
       icon: MessageSquare,
       badge: pendingCommentsCount ? `${pendingCommentsCount}` : undefined,
       badgeColor: 'bg-[#C93B2B]',
+    },
+    {
+      label: language === 'vi' ? 'Bản Tin' : 'Subscribers',
+      href: '/admin/subscribers',
+      icon: Mail,
     },
     { label: t('admin.nav.settings'), href: '/admin/settings', icon: Settings },
   ];

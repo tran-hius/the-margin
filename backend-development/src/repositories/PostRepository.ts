@@ -25,6 +25,7 @@ interface PostRow extends RowDataPacket {
   series_name?: string | null;
   series_order?: number | null;
   published_at: Date | null;
+  scheduled_at?: Date | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -183,6 +184,7 @@ export class PostRepository implements IPostRepository {
             ? Number(row.series_order)
             : null,
         publishedAt: row.published_at ? new Date(row.published_at) : null,
+        scheduledAt: row.scheduled_at ? new Date(row.scheduled_at) : null,
         createdAt: new Date(row.created_at),
         updatedAt: new Date(row.updated_at),
         categories: categoriesByPost.get(id) ?? [],
@@ -262,7 +264,7 @@ export class PostRepository implements IPostRepository {
     const dataSql = `
       SELECT p.id, p.title, p.slug, p.excerpt, p.content, p.cover_image,
              p.cover_image_public_id, p.status, p.is_featured, p.series_name, p.series_order,
-             p.published_at, p.created_at, p.updated_at
+             p.published_at, p.scheduled_at, p.created_at, p.updated_at
       FROM posts p
       ${whereClause}
       ORDER BY p.is_featured DESC, ${sortColumn} ${sortDirection}, p.id DESC
@@ -291,7 +293,7 @@ export class PostRepository implements IPostRepository {
     const [rows] = await this.db.getPool().execute<PostRow[]>(
       `SELECT id, title, slug, excerpt, content, cover_image,
                 cover_image_public_id, status, is_featured, series_name, series_order,
-                published_at, created_at, updated_at
+                published_at, scheduled_at, created_at, updated_at
          FROM posts WHERE id = ? LIMIT 1`,
       [id],
     );
@@ -308,11 +310,11 @@ export class PostRepository implements IPostRepository {
     const query = onlyPublished
       ? `SELECT id, title, slug, excerpt, content, cover_image,
                 cover_image_public_id, status, is_featured, series_name, series_order,
-                published_at, created_at, updated_at
+                published_at, scheduled_at, created_at, updated_at
          FROM posts WHERE slug = ? AND status = 'PUBLISHED' LIMIT 1`
       : `SELECT id, title, slug, excerpt, content, cover_image,
                 cover_image_public_id, status, is_featured, series_name, series_order,
-                published_at, created_at, updated_at
+                published_at, scheduled_at, created_at, updated_at
          FROM posts WHERE slug = ? LIMIT 1`;
 
     const [rows] = await this.db.getPool().execute<PostRow[]>(query, [slug]);
@@ -328,8 +330,8 @@ export class PostRepository implements IPostRepository {
       }
 
       const [result] = await connection.execute<ResultSetHeader>(
-        `INSERT INTO posts (title, slug, excerpt, content, cover_image, cover_image_public_id, status, is_featured, series_name, series_order, published_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO posts (title, slug, excerpt, content, cover_image, cover_image_public_id, status, is_featured, series_name, series_order, published_at, scheduled_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           data.title,
           data.slug,
@@ -342,6 +344,7 @@ export class PostRepository implements IPostRepository {
           data.seriesName,
           data.seriesOrder,
           data.publishedAt,
+          data.scheduledAt ?? null,
         ],
       );
 
@@ -396,7 +399,7 @@ export class PostRepository implements IPostRepository {
         `UPDATE posts
          SET title = ?, slug = ?, excerpt = ?, content = ?, cover_image = ?,
              cover_image_public_id = ?, status = ?, is_featured = ?,
-             series_name = ?, series_order = ?, published_at = ?
+             series_name = ?, series_order = ?, published_at = ?, scheduled_at = ?
          WHERE id = ?`,
         [
           data.title,
@@ -410,6 +413,7 @@ export class PostRepository implements IPostRepository {
           data.seriesName,
           data.seriesOrder,
           data.publishedAt,
+          data.scheduledAt ?? null,
           id,
         ],
       );
@@ -511,5 +515,30 @@ export class PostRepository implements IPostRepository {
       content: row.content,
       createdAt: new Date(row.created_at),
     }));
+  }
+
+  public async publishDueScheduledPosts(): Promise<string[]> {
+    const [rows] = await this.db
+      .getPool()
+      .query<RowDataPacket[]>(
+        `SELECT id, slug FROM posts
+         WHERE status = 'SCHEDULED' AND scheduled_at IS NOT NULL AND scheduled_at <= NOW()`,
+      );
+    if (rows.length === 0) return [];
+
+    const ids = rows.map((r) => Number(r.id));
+    const slugs = rows.map((r) => String(r.slug));
+    const placeholders = ids.map(() => '?').join(', ');
+
+    await this.db.getPool().execute(
+      `UPDATE posts
+       SET status = 'PUBLISHED',
+           published_at = COALESCE(published_at, NOW()),
+           scheduled_at = NULL
+       WHERE id IN (${placeholders})`,
+      ids,
+    );
+
+    return slugs;
   }
 }
