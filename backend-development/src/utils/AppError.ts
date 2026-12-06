@@ -43,4 +43,8 @@ export class AppError extends Error {
   public static unprocessable(message: string, details?: unknown): AppError {
     return new AppError(message, 422, 'UNPROCESSABLE_ENTITY', details);
   }
+
+  public static tooManyRequests(message = 'Too many requests'): AppError {
+    return new AppError(message, 429, 'TOO_MANY_REQUESTS');
+  }
 }
