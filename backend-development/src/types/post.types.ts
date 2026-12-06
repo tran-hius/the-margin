@@ -1,4 +1,4 @@
-export type PostStatus = 'DRAFT' | 'PUBLISHED';
+export type PostStatus = 'DRAFT' | 'SCHEDULED' | 'PUBLISHED' | 'ARCHIVED';
 
 export type PostSortField = 'created_at' | 'published_at' | 'title' | 'views_count';
 export type SortOrder = 'ASC' | 'DESC';

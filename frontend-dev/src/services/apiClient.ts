@@ -96,7 +96,7 @@ export interface BackendPost {
   metaDescription?: string | null;
   coverCaption?: string | null;
   canonicalUrl?: string | null;
-  status: 'DRAFT' | 'PUBLISHED';
+  status: 'DRAFT' | 'SCHEDULED' | 'PUBLISHED' | 'ARCHIVED';
   isFeatured?: boolean;
   seriesName?: string | null;
   seriesOrder?: number | null;
@@ -104,6 +104,7 @@ export interface BackendPost {
   wordCount?: number;
   readingTimeMinutes?: number;
   publishedAt: string | null;
+  scheduledAt?: string | null;
   createdAt: string;
   updatedAt: string;
   categories?: BackendCategory[];
@@ -113,7 +114,7 @@ export interface BackendPost {
 export interface BackendPostQueryParams {
   page?: number;
   limit?: number;
-  status?: 'DRAFT' | 'PUBLISHED';
+  status?: 'DRAFT' | 'SCHEDULED' | 'PUBLISHED' | 'ARCHIVED';
   search?: string;
   categorySlug?: string;
   categoryId?: number;
@@ -598,7 +599,8 @@ class ApiClient {
     metaDescription?: string | null;
     coverCaption?: string | null;
     canonicalUrl?: string | null;
-    status: 'DRAFT' | 'PUBLISHED';
+    status: 'DRAFT' | 'SCHEDULED' | 'PUBLISHED' | 'ARCHIVED';
+    scheduledAt?: string | null;
     isFeatured?: boolean;
     seriesName?: string | null;
     seriesOrder?: number | null;
@@ -627,7 +629,8 @@ class ApiClient {
       metaDescription?: string | null;
       coverCaption?: string | null;
       canonicalUrl?: string | null;
-      status?: 'DRAFT' | 'PUBLISHED';
+      status?: 'DRAFT' | 'SCHEDULED' | 'PUBLISHED' | 'ARCHIVED';
+      scheduledAt?: string | null;
       isFeatured?: boolean;
       seriesName?: string | null;
       seriesOrder?: number | null;

@@ -21,6 +21,7 @@ export interface IPostCreatePersistence {
   wordCount: number;
   readingTimeMinutes: number;
   publishedAt: Date | null;
+  scheduledAt?: Date | null;
   categoryIds: number[];
   tagIds: number[];
 }
@@ -43,6 +44,7 @@ export interface IPostUpdatePersistence {
   wordCount: number;
   readingTimeMinutes: number;
   publishedAt: Date | null;
+  scheduledAt?: Date | null;
   categoryIds?: number[];
   tagIds?: number[];
 }
@@ -65,4 +67,5 @@ export interface IPostRepository {
     data: { title: string; excerpt: string | null; content: string },
   ): Promise<IPostRevisionProps>;
   getRevisions(postId: number): Promise<IPostRevisionProps[]>;
+  publishDueScheduledPosts(): Promise<string[]>;
 }

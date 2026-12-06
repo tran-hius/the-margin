@@ -5,15 +5,17 @@ import { GithubIcon, TwitterIcon, LinkedinIcon } from '../common/BrandIcons';
 import { useBlog } from '../../context/BlogContext';
 import { useToast } from '../../context/ToastContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { studioApi } from '../../services/studioApi';
 
 export const Footer: React.FC = () => {
   const { settings, categories } = useBlog();
   const { showToast } = useToast();
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const [email, setEmail] = useState('');
   const [isSubscribed, setIsSubscribed] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !email.includes('@')) {
       showToast({
@@ -24,13 +26,28 @@ export const Footer: React.FC = () => {
       return;
     }
 
-    setIsSubscribed(true);
-    showToast({
-      type: 'success',
-      title: t('footer.subscribedTitle'),
-      message: `${settings.newsletterHeadline}`,
-    });
-    setEmail('');
+    setIsSubmitting(true);
+    try {
+      const res = await studioApi.subscribe(email.trim(), language);
+      setIsSubscribed(true);
+      showToast({
+        type: 'success',
+        title: t('footer.subscribedTitle'),
+        message: res.message,
+      });
+      setEmail('');
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: language === 'vi' ? 'Đăng ký thất bại' : 'Subscription Failed',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Unable to subscribe right now.',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -127,7 +144,8 @@ export const Footer: React.FC = () => {
                   />
                   <button
                     type="submit"
-                    className="px-3.5 py-2 bg-[#111215] text-[#FBFBF9] hover:bg-[#C93B2B] transition-colors text-xs font-semibold uppercase tracking-wider flex items-center gap-1 cursor-pointer"
+                    disabled={isSubmitting}
+                    className="px-3.5 py-2 bg-[#111215] text-[#FBFBF9] hover:bg-[#C93B2B] transition-colors text-xs font-semibold uppercase tracking-wider flex items-center gap-1 cursor-pointer disabled:opacity-50"
                   >
                     <span>{t('footer.join')}</span>
                     <ArrowRight className="w-3.5 h-3.5" />

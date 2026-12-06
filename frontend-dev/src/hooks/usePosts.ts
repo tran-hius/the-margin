@@ -93,7 +93,15 @@ export function usePosts(options: {
         metaDescription: postData.seo?.metaDescription || null,
         coverCaption: postData.coverCaption || null,
         canonicalUrl: postData.seo?.canonicalUrl || null,
-        status: postData.status === 'published' ? 'PUBLISHED' : 'DRAFT',
+        status:
+          postData.status === 'published'
+            ? 'PUBLISHED'
+            : postData.status === 'scheduled'
+              ? 'SCHEDULED'
+              : postData.status === 'archived'
+                ? 'ARCHIVED'
+                : 'DRAFT',
+        scheduledAt: postData.scheduledAt ?? null,
         isFeatured: postData.featured,
         seriesName: postData.seriesName || null,
         seriesOrder: postData.seriesOrder ?? null,
@@ -144,8 +152,16 @@ export function usePosts(options: {
         status: changes.status
           ? changes.status === 'published'
             ? 'PUBLISHED'
-            : 'DRAFT'
+            : changes.status === 'scheduled'
+              ? 'SCHEDULED'
+              : changes.status === 'archived'
+                ? 'ARCHIVED'
+                : 'DRAFT'
           : undefined,
+        scheduledAt:
+          changes.scheduledAt !== undefined
+            ? changes.scheduledAt || null
+            : undefined,
         isFeatured: changes.featured,
         seriesName:
           changes.seriesName !== undefined

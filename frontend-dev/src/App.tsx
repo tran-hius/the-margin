@@ -11,6 +11,21 @@ import { PublicLayout } from './layouts/PublicLayout';
 import { HomePage } from './pages/public/HomePage';
 
 // Route-based Code Splitting (Public heavy pages & full Admin Studio)
+const DraftPreviewPage = lazy(() =>
+  import('./pages/public/DraftPreviewPage').then((m) => ({
+    default: m.DraftPreviewPage,
+  })),
+);
+const NewsletterStatusPage = lazy(() =>
+  import('./pages/public/NewsletterStatusPage').then((m) => ({
+    default: m.NewsletterStatusPage,
+  })),
+);
+const SubscribersPage = lazy(() =>
+  import('./pages/admin/SubscribersPage').then((m) => ({
+    default: m.SubscribersPage,
+  })),
+);
 const ArchivePage = lazy(() =>
   import('./pages/public/ArchivePage').then((m) => ({
     default: m.ArchivePage,
@@ -163,6 +178,15 @@ export function App() {
                     <Route path="reading-list" element={<ReadingListPage />} />
                     <Route path="about" element={<AboutPage />} />
                     <Route path="search" element={<SearchPage />} />
+                    <Route path="preview/:token" element={<DraftPreviewPage />} />
+                    <Route
+                      path="newsletter/confirm/:token"
+                      element={<NewsletterStatusPage action="confirm" />}
+                    />
+                    <Route
+                      path="newsletter/unsubscribe/:token"
+                      element={<NewsletterStatusPage action="unsubscribe" />}
+                    />
                     <Route path="*" element={<NotFoundPage />} />
                   </Route>
 
@@ -176,6 +200,7 @@ export function App() {
                     <Route path="tags" element={<TagsPage />} />
                     <Route path="media" element={<MediaLibraryPage />} />
                     <Route path="comments" element={<CommentsPage />} />
+                    <Route path="subscribers" element={<SubscribersPage />} />
                     <Route path="settings" element={<SettingsPage />} />
                   </Route>
                 </Routes>

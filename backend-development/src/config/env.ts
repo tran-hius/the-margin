@@ -42,6 +42,14 @@ const envSchema = z.object({
   CLOUDINARY_CLOUD_NAME: z.string().min(1).default('your_cloud_name'),
   CLOUDINARY_API_KEY: z.string().min(1).default('your_api_key'),
   CLOUDINARY_API_SECRET: z.string().min(1).default('your_api_secret'),
+
+  RESEND_API_KEY: z.string().optional().default(''),
+  SMTP_HOST: z.string().optional().default(''),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: z.string().optional().default(''),
+  SMTP_PASS: z.string().optional().default(''),
+  MAIL_FROM: z.string().default('The Margin <newsletter@themargin.editorial>'),
+  PUBLIC_APP_URL: z.string().default('http://localhost:5173'),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
@@ -83,5 +91,14 @@ export const env = {
     cloudName: parsedEnv.data.CLOUDINARY_CLOUD_NAME,
     apiKey: parsedEnv.data.CLOUDINARY_API_KEY,
     apiSecret: parsedEnv.data.CLOUDINARY_API_SECRET,
+  },
+  mail: {
+    resendApiKey: parsedEnv.data.RESEND_API_KEY,
+    smtpHost: parsedEnv.data.SMTP_HOST,
+    smtpPort: parsedEnv.data.SMTP_PORT,
+    smtpUser: parsedEnv.data.SMTP_USER,
+    smtpPass: parsedEnv.data.SMTP_PASS,
+    from: parsedEnv.data.MAIL_FROM,
+    publicAppUrl: parsedEnv.data.PUBLIC_APP_URL,
   },
 };

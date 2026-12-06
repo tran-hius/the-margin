@@ -10,11 +10,13 @@ import {
   CheckSquare,
   Square,
   X,
+  Download,
 } from 'lucide-react';
 import { useBlog } from '../../context/BlogContext';
 import { useToast } from '../../context/ToastContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
+import { exportBlogArchiveZip } from '../../lib/markdownPortability';
 import type { Post, PostStatus } from '../../types/blog';
 
 export const PostsManagementPage: React.FC = () => {
@@ -155,6 +157,8 @@ export const PostsManagementPage: React.FC = () => {
         return 'Đã xuất bản';
       case 'draft':
         return 'Bản nháp';
+      case 'scheduled':
+        return 'Đã hẹn giờ';
       case 'archived':
         return 'Lưu trữ';
     }
@@ -173,6 +177,14 @@ export const PostsManagementPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => void exportBlogArchiveZip(posts)}
+            className="px-3.5 py-2 bg-[#FFFFFF] border border-[#E4E4DC] hover:border-[#111215] text-[#111215] text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>{isVi ? 'Xuất .ZIP' : 'Export .ZIP'}</span>
+          </button>
           <Link
             to="/admin/posts/create"
             className="px-4 py-2 bg-[#111215] hover:bg-[#C93B2B] text-white text-xs font-semibold uppercase tracking-wider transition-colors inline-flex items-center gap-2"

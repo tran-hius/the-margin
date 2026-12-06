@@ -48,11 +48,17 @@ export const postSlugParamSchema = z.object({
   }),
 });
 
+export const previewTokenParamSchema = z.object({
+  params: z.object({
+    token: z.string().trim().min(16).max(128),
+  }),
+});
+
 export const postQuerySchema = z.object({
   query: z.object({
     page: z.coerce.number().int().positive().default(1),
     limit: z.coerce.number().int().positive().max(100).default(10),
-    status: z.enum(['DRAFT', 'PUBLISHED']).optional(),
+    status: z.enum(['DRAFT', 'SCHEDULED', 'PUBLISHED', 'ARCHIVED']).optional(),
     search: z.string().trim().optional(),
     categorySlug: z.string().trim().optional(),
     categoryId: z.coerce.number().int().positive().optional(),
@@ -78,7 +84,10 @@ export const createPostSchema = z.object({
     metaDescription: z.string().trim().max(500).nullable().optional(),
     coverCaption: z.string().trim().max(500).nullable().optional(),
     canonicalUrl: optionalUrlSchema,
-    status: z.enum(['DRAFT', 'PUBLISHED']).default('DRAFT'),
+    status: z
+      .enum(['DRAFT', 'SCHEDULED', 'PUBLISHED', 'ARCHIVED'])
+      .default('DRAFT'),
+    scheduledAt: z.string().datetime().nullable().optional(),
     isFeatured: z.coerce.boolean().optional().default(false),
     seriesName: z.string().trim().max(255).nullable().optional(),
     seriesOrder: z.coerce.number().int().positive().nullable().optional(),
@@ -112,7 +121,8 @@ export const updatePostSchema = z.object({
     metaDescription: z.string().trim().max(500).nullable().optional(),
     coverCaption: z.string().trim().max(500).nullable().optional(),
     canonicalUrl: optionalUrlSchema,
-    status: z.enum(['DRAFT', 'PUBLISHED']).optional(),
+    status: z.enum(['DRAFT', 'SCHEDULED', 'PUBLISHED', 'ARCHIVED']).optional(),
+    scheduledAt: z.string().datetime().nullable().optional(),
     isFeatured: z.boolean().optional(),
     seriesName: z.string().trim().max(255).nullable().optional(),
     seriesOrder: z.number().int().positive().nullable().optional(),

@@ -200,4 +200,22 @@ export class PostController {
     });
     ApiResponse.success(res, null, 'Post deleted successfully');
   };
+
+  public createPreviewToken = async (
+    req: Request,
+    res: Response,
+  ): Promise<void> => {
+    const id = Number(req.params.id);
+    const preview = await this.postService.createPreviewToken(id);
+    ApiResponse.created(res, preview, 'Draft preview link created');
+  };
+
+  public getPostByPreviewToken = async (
+    req: Request,
+    res: Response,
+  ): Promise<void> => {
+    const token = String(req.params.token);
+    const post = await this.postService.getPostByPreviewToken(token);
+    ApiResponse.success(res, post, 'Draft preview retrieved successfully');
+  };
 }

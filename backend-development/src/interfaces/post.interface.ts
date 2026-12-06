@@ -31,6 +31,7 @@ export interface IPostProps {
   wordCount: number;
   readingTimeMinutes: number;
   publishedAt: Date | null;
+  scheduledAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
   categories?: ICategoryProps[];
@@ -50,6 +51,7 @@ export interface ICreatePostDto {
   coverCaption?: string | null;
   canonicalUrl?: string | null;
   status?: PostStatus;
+  scheduledAt?: Date | string | null;
   isFeatured?: boolean;
   seriesName?: string | null;
   seriesOrder?: number | null;
@@ -70,6 +72,7 @@ export interface IUpdatePostDto {
   coverCaption?: string | null;
   canonicalUrl?: string | null;
   status?: PostStatus;
+  scheduledAt?: Date | string | null;
   isFeatured?: boolean;
   seriesName?: string | null;
   seriesOrder?: number | null;

@@ -23,6 +23,7 @@ export class Post {
   public readonly wordCount: number;
   public readonly readingTimeMinutes: number;
   public readonly publishedAt: Date | null;
+  public readonly scheduledAt: Date | null;
   public readonly createdAt: Date;
   public readonly updatedAt: Date;
   public readonly categories: ICategoryProps[];
@@ -48,6 +49,7 @@ export class Post {
     this.wordCount = Number(props.wordCount ?? 0);
     this.readingTimeMinutes = Number(props.readingTimeMinutes ?? 1);
     this.publishedAt = props.publishedAt;
+    this.scheduledAt = props.scheduledAt ?? null;
     this.createdAt = props.createdAt;
     this.updatedAt = props.updatedAt;
     this.categories = props.categories ?? [];
@@ -79,6 +81,7 @@ export class Post {
       wordCount: this.wordCount,
       readingTimeMinutes: this.readingTimeMinutes,
       publishedAt: this.publishedAt,
+      scheduledAt: this.scheduledAt,
       createdAt: this.createdAt,
       updatedAt: this.updatedAt,
       categories: this.categories,
