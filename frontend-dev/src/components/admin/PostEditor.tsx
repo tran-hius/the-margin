@@ -20,12 +20,23 @@ import {
   CheckCircle,
   ArrowLeft,
   X,
+  Clock,
+  Link2,
+  Upload,
+  Download,
 } from 'lucide-react';
 import { useBlog } from '../../context/BlogContext';
 import { useToast } from '../../context/ToastContext';
 import { apiClient } from '../../services/apiClient';
+import { studioApi } from '../../services/studioApi';
 import type { Post, PostRevision, PostStatus } from '../../types/blog';
 import { ArticleContent } from '../common/ArticleContent';
+import { RevisionDiffViewer } from './RevisionDiffViewer';
+import { SeoInspectorPanel } from './SeoInspectorPanel';
+import {
+  downloadSinglePostMarkdown,
+  parseMarkdownWithFrontmatter,
+} from '../../lib/markdownPortability';
 
 const AUTOSAVE_INTERVAL_MS = 30000;
 
@@ -61,6 +72,19 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, mode }) => 
   const [seriesOrder, setSeriesOrder] = useState<string>(
     initialPost?.seriesOrder !== undefined ? String(initialPost.seriesOrder) : '',
   );
+  const [scheduledAt, setScheduledAt] = useState<string>(() => {
+    if (!initialPost?.scheduledAt) return '';
+    const d = new Date(initialPost.scheduledAt);
+    if (Number.isNaN(d.getTime())) return '';
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+      .toISOString()
+      .slice(0, 16);
+  });
+  const [selectedDiffRev, setSelectedDiffRev] = useState<PostRevision | null>(
+    null,
+  );
+  const [slashMenuOpen, setSlashMenuOpen] = useState(false);
+  const mdImportInputRef = useRef<HTMLInputElement>(null);
 
   // SEO states
   const [metaTitle, setMetaTitle] = useState(initialPost?.seo?.metaTitle || '');
@@ -191,6 +215,121 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, mode }) => 
     }
   };
 
+  const SLASH_COMMANDS = [
+    {
+      label: 'Callout Note',
+      snippet: '> [!NOTE]\n> Key editorial observation here.\n\n',
+    },
+    {
+      label: 'Code Block',
+      snippet: '```typescript\n// code here\n```\n\n',
+    },
+    {
+      label: 'Math Block (KaTeX)',
+      snippet: '$$\nE = mc^2\n$$\n\n',
+    },
+    {
+      label: 'Mermaid Diagram',
+      snippet: '```mermaid\nflowchart LR\n  A[Input] --> B[Output]\n```\n\n',
+    },
+    {
+      label: 'Markdown Table',
+      snippet: '| Column A | Column B |\n| --- | --- |\n| Value 1 | Value 2 |\n\n',
+    },
+    {
+      label: 'Image Template',
+      snippet: '![Alt description](https://example.com/image.jpg)\n\n',
+    },
+  ];
+
+  const handleEditorKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      handleSave('draft');
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+      e.preventDefault();
+      insertSyntax('**', '**');
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      insertSyntax('[', '](https://)');
+      return;
+    }
+    if (e.key === '/' && !slashMenuOpen) {
+      const target = e.currentTarget;
+      const before = target.value.slice(0, target.selectionStart);
+      if (before.length === 0 || before.endsWith('\n')) {
+        setSlashMenuOpen(true);
+      }
+    } else if (e.key === 'Escape' && slashMenuOpen) {
+      setSlashMenuOpen(false);
+    }
+  };
+
+  const applySlashCommand = (snippet: string) => {
+    setSlashMenuOpen(false);
+    const textarea = document.getElementById(
+      'content-editor-textarea',
+    ) as HTMLTextAreaElement | null;
+    if (!textarea) {
+      insertTextAtCursor(snippet);
+      return;
+    }
+    const pos = textarea.selectionStart;
+    const prevChar = content.slice(Math.max(0, pos - 1), pos);
+    const start = prevChar === '/' ? pos - 1 : pos;
+    setContent((prev) => prev.slice(0, start) + snippet + prev.slice(pos));
+    setTimeout(() => textarea.focus(), 10);
+  };
+
+  const handleSharePreview = async () => {
+    if (!editablePostId) return;
+    try {
+      const res = await studioApi.createPreviewToken(editablePostId);
+      const fullUrl = `${window.location.origin}${res.previewPath}`;
+      await navigator.clipboard.writeText(fullUrl);
+      showToast({
+        type: 'success',
+        title: 'Shareable Preview Link Copied',
+        message: `Valid for 48 hours: ${res.previewPath}`,
+      });
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Preview Link Failed',
+        message: err instanceof Error ? err.message : 'Unable to generate link',
+      });
+    }
+  };
+
+  const handleMarkdownImport = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const raw = await file.text();
+    const parsed = parseMarkdownWithFrontmatter(raw);
+    if (parsed.title) setTitle(parsed.title);
+    if (parsed.slug) {
+      setSlug(parsed.slug);
+      setIsSlugManual(true);
+    }
+    if (parsed.subtitle) setSubtitle(parsed.subtitle);
+    if (parsed.coverImage) setCoverImage(parsed.coverImage);
+    if (parsed.seriesName) setSeriesName(parsed.seriesName);
+    if (parsed.tags && parsed.tags.length > 0) setTags(parsed.tags);
+    setContent(parsed.content);
+    e.target.value = '';
+    showToast({
+      type: 'success',
+      title: 'Markdown Imported',
+      message: `Loaded "${file.name}" into editor.`,
+    });
+  };
+
   // Auto slug generation from title
   useEffect(() => {
     if (!isSlugManual && title) {
@@ -263,6 +402,17 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, mode }) => 
       return;
     }
 
+    if (intendedStatus === 'scheduled') {
+      if (!scheduledAt) {
+        showToast({
+          type: 'error',
+          title: 'Schedule Time Required',
+          message: 'Please choose a future publish date and time in the sidebar.',
+        });
+        return;
+      }
+    }
+
     setIsSaving(true);
 
     const postPayload = {
@@ -281,6 +431,10 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, mode }) => 
         bio: settings.authorBio,
       },
       status: intendedStatus,
+      scheduledAt:
+        intendedStatus === 'scheduled' && scheduledAt
+          ? new Date(scheduledAt).toISOString()
+          : undefined,
       readingTime: readingTimeEstimate,
       featured,
       seriesName: seriesName.trim() || undefined,
@@ -344,8 +498,53 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, mode }) => 
                 <History className="w-3.5 h-3.5" />
                 <span>History</span>
               </button>
+              <button
+                type="button"
+                onClick={() => void handleSharePreview()}
+                className="px-3 py-1.5 bg-[#FFFFFF] border border-[#E4E4DC] hover:border-[#111215] text-[#111215] text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+                title="Copy 48h shareable draft preview link"
+              >
+                <Link2 className="w-3.5 h-3.5 text-[#C93B2B]" />
+                <span>Share Draft</span>
+              </button>
             </>
           )}
+          <input
+            ref={mdImportInputRef}
+            type="file"
+            accept=".md,.markdown,text/markdown"
+            onChange={(e) => void handleMarkdownImport(e)}
+            className="hidden"
+          />
+          <button
+            type="button"
+            onClick={() => mdImportInputRef.current?.click()}
+            className="px-2.5 py-1.5 bg-[#FFFFFF] border border-[#E4E4DC] hover:border-[#111215] text-[#585960] hover:text-[#111215] text-xs font-semibold uppercase tracking-wider flex items-center gap-1 cursor-pointer"
+            title="Import .md with YAML Frontmatter"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>Import .md</span>
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              downloadSinglePostMarkdown({
+                title: title || 'Untitled',
+                slug: slug || 'draft',
+                subtitle,
+                coverImage,
+                status,
+                tags,
+                seriesName,
+                content,
+              })
+            }
+            className="px-2.5 py-1.5 bg-[#FFFFFF] border border-[#E4E4DC] hover:border-[#111215] text-[#585960] hover:text-[#111215] text-xs font-semibold uppercase tracking-wider flex items-center gap-1 cursor-pointer"
+            title="Export this post as .md"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>.md</span>
+          </button>
           <button
             type="button"
             onClick={() => setPreviewModalOpen(true)}
@@ -520,20 +719,45 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, mode }) => 
           </div>
 
           <div
-            className={`grid gap-4 ${
+            className={`grid gap-4 relative ${
               viewMode === 'split' ? 'grid-cols-1 xl:grid-cols-2' : 'grid-cols-1'
             }`}
           >
+            {slashMenuOpen && (
+              <div className="absolute left-4 top-12 z-30 w-60 bg-[#FFFFFF] border-2 border-[#111215] shadow-xl py-1">
+                <div className="px-3 py-1 text-[10px] font-editorial-mono uppercase tracking-widest text-[#8E8F96] border-b border-[#EDEDE6] flex items-center justify-between">
+                  <span>Slash Commands (/)</span>
+                  <button
+                    type="button"
+                    onClick={() => setSlashMenuOpen(false)}
+                    className="cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+                {SLASH_COMMANDS.map((cmd) => (
+                  <button
+                    key={cmd.label}
+                    type="button"
+                    onClick={() => applySlashCommand(cmd.snippet)}
+                    className="w-full text-left px-3 py-1.5 text-xs font-editorial-sans text-[#111215] hover:bg-[#F4F4EE] cursor-pointer"
+                  >
+                    {cmd.label}
+                  </button>
+                ))}
+              </div>
+            )}
             {viewMode !== 'preview' && (
               <textarea
                 id="content-editor-textarea"
                 rows={22}
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
+                onKeyDown={handleEditorKeyDown}
                 onPaste={handlePaste}
                 onDrop={handleDrop}
                 onDragOver={(e) => e.preventDefault()}
-                placeholder="Write markdown here. Paste or drag-and-drop images to upload them to Cloudinary…"
+                placeholder="Write markdown here. Type '/' for commands, Ctrl+S to save, or paste/drop images…"
                 className="w-full font-editorial-mono text-sm leading-relaxed p-4 bg-[#FBFBF9] border border-[#E4E4DC] text-[#111215] focus:outline-none focus:border-[#111215]"
               />
             )}
@@ -549,6 +773,37 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, mode }) => 
         </div>
 
         <div className="lg:col-span-4 space-y-6">
+          <div className="bg-[#FFFFFF] border border-[#E4E4DC] p-5 space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider font-editorial-sans text-[#111215] pb-2 border-b border-[#EDEDE6] flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-[#C93B2B]" />
+              <span>Scheduled Publishing</span>
+            </h3>
+            <input
+              type="datetime-local"
+              value={scheduledAt}
+              onChange={(e) => setScheduledAt(e.target.value)}
+              className="w-full bg-[#FBFBF9] border border-[#E4E4DC] px-2.5 py-1.5 text-xs font-editorial-mono text-[#111215]"
+            />
+            <button
+              type="button"
+              disabled={isSaving || !scheduledAt}
+              onClick={() => handleSave('scheduled')}
+              className="w-full py-2 bg-[#111215] hover:bg-[#C93B2B] text-white text-xs font-semibold uppercase tracking-wider cursor-pointer disabled:opacity-40"
+            >
+              Schedule Dispatch
+            </button>
+          </div>
+
+          <SeoInspectorPanel
+            title={title}
+            metaTitle={metaTitle}
+            metaDescription={metaDescription}
+            subtitle={subtitle}
+            coverImage={coverImage}
+            coverCaption={coverCaption}
+            content={content}
+          />
+
           <div className="bg-[#FFFFFF] border border-[#E4E4DC] p-5 space-y-4">
             <h3 className="text-xs font-bold uppercase tracking-wider font-editorial-sans text-[#111215] pb-2 border-b border-[#EDEDE6]">
               Article Coordinates
@@ -882,22 +1137,43 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, mode }) => 
                 </p>
               )}
               {revisions.map((rev) => (
-                <div key={rev.id} className="p-4 flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold font-editorial-serif text-[#111215] truncate">
-                      {rev.title}
-                    </p>
-                    <p className="text-[11px] font-editorial-mono text-[#8E8F96]">
-                      {new Date(rev.createdAt).toLocaleString()} · {rev.content.length} chars
-                    </p>
+                <div key={rev.id} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold font-editorial-serif text-[#111215] truncate">
+                        {rev.title}
+                      </p>
+                      <p className="text-[11px] font-editorial-mono text-[#8E8F96]">
+                        {new Date(rev.createdAt).toLocaleString()} · {rev.content.length} chars
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedDiffRev(
+                            selectedDiffRev?.id === rev.id ? null : rev,
+                          )
+                        }
+                        className="px-2.5 py-1 border border-[#E4E4DC] hover:border-[#111215] text-[#111215] text-[11px] uppercase tracking-wider cursor-pointer"
+                      >
+                        {selectedDiffRev?.id === rev.id ? 'Hide Diff' : 'Diff'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => restoreRevision(rev)}
+                        className="px-2.5 py-1 bg-[#111215] hover:bg-[#C93B2B] text-white text-[11px] uppercase tracking-wider cursor-pointer"
+                      >
+                        Restore
+                      </button>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => restoreRevision(rev)}
-                    className="shrink-0 px-2.5 py-1 bg-[#111215] hover:bg-[#C93B2B] text-white text-[11px] uppercase tracking-wider cursor-pointer"
-                  >
-                    Restore
-                  </button>
+                  {selectedDiffRev?.id === rev.id && (
+                    <RevisionDiffViewer
+                      revisionContent={rev.content}
+                      currentContent={content}
+                    />
+                  )}
                 </div>
               ))}
             </div>

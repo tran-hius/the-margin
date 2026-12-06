@@ -24,6 +24,19 @@ export const API_CONFIG = {
       publish: (id: string | number) => `/posts/${id}/publish`,
       unpublish: (id: string | number) => `/posts/${id}/unpublish`,
       revisions: (id: string | number) => `/posts/${id}/revisions`,
+      recordView: (slug: string) => `/posts/${encodeURIComponent(slug)}/view`,
+      comments: (id: string | number) => `/posts/${id}/comments`,
+    },
+    comments: {
+      base: '/comments',
+      bulk: '/comments/bulk',
+      byId: (id: string | number) => `/comments/${id}`,
+      status: (id: string | number) => `/comments/${id}/status`,
+      reply: (id: string | number) => `/comments/${id}/reply`,
+    },
+    admin: {
+      analytics: '/admin/analytics',
+      auditLogs: '/admin/audit-logs',
     },
     categories: {
       base: '/categories',

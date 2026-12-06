@@ -153,3 +153,9 @@ html[data-theme="dark"] .divide-\[\#E4E4DC\] > :not([hidden]) ~ :not([hidden]) {
   border-left: 2px solid #C93B2B;
   background: rgba(244, 244, 238, 0.35);
 }
+
+/* Focus Reading Mode hides site chrome so reader stays immersed */
+html[data-focus-mode="true"] header,
+html[data-focus-mode="true"] footer {
+  display: none !important;
+}

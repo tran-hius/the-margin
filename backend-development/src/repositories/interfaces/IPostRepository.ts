@@ -10,11 +10,18 @@ export interface IPostCreatePersistence {
   content: string;
   coverImage: string | null;
   coverImagePublicId: string | null;
+  metaTitle: string | null;
+  metaDescription: string | null;
+  coverCaption: string | null;
+  canonicalUrl: string | null;
   status: PostStatus;
   isFeatured: boolean;
   seriesName: string | null;
   seriesOrder: number | null;
+  wordCount: number;
+  readingTimeMinutes: number;
   publishedAt: Date | null;
+  scheduledAt?: Date | null;
   categoryIds: number[];
   tagIds: number[];
 }
@@ -26,11 +33,18 @@ export interface IPostUpdatePersistence {
   content: string;
   coverImage: string | null;
   coverImagePublicId: string | null;
+  metaTitle: string | null;
+  metaDescription: string | null;
+  coverCaption: string | null;
+  canonicalUrl: string | null;
   status: PostStatus;
   isFeatured: boolean;
   seriesName: string | null;
   seriesOrder: number | null;
+  wordCount: number;
+  readingTimeMinutes: number;
   publishedAt: Date | null;
+  scheduledAt?: Date | null;
   categoryIds?: number[];
   tagIds?: number[];
 }
@@ -47,9 +61,11 @@ export interface IPostRepository {
     publishedAt: Date | null,
   ): Promise<Post | null>;
   delete(id: number): Promise<boolean>;
+  incrementViews(id: number, amount?: number): Promise<number>;
   createRevision(
     postId: number,
     data: { title: string; excerpt: string | null; content: string },
   ): Promise<IPostRevisionProps>;
   getRevisions(postId: number): Promise<IPostRevisionProps[]>;
+  publishDueScheduledPosts(): Promise<string[]>;
 }

@@ -1,15 +1,22 @@
 import { Request, Response } from 'express';
 import { appConfig } from '../config/app.config.js';
 import { IUpdateCredentialsDto } from '../interfaces/auth.interface.js';
+import { AuditLogService } from '../services/AuditLogService.js';
 import { AuthService } from '../services/AuthService.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { AppError } from '../utils/AppError.js';
+import { getRequestIp } from '../utils/requestIp.js';
 
 export class AuthController {
   private readonly authService: AuthService;
+  private readonly auditLogService: AuditLogService;
 
-  constructor(authService: AuthService) {
+  constructor(
+    authService: AuthService,
+    auditLogService: AuditLogService = new AuditLogService(),
+  ) {
     this.authService = authService;
+    this.auditLogService = auditLogService;
   }
 
   public login = async (req: Request, res: Response): Promise<void> => {
@@ -38,6 +45,15 @@ export class AuthController {
       result.csrfToken,
       appConfig.cookies.csrfCookieOptions,
     );
+
+    await this.auditLogService.log({
+      adminId: result.admin.id,
+      action: 'auth.login',
+      entityType: 'admin',
+      entityId: result.admin.id,
+      metadata: { email: result.admin.email },
+      ipAddress: getRequestIp(req),
+    });
 
     ApiResponse.success(
       res,
@@ -121,6 +137,14 @@ export class AuthController {
     }
     const dto = req.body as IUpdateCredentialsDto;
     const profile = await this.authService.updateCredentials(req.admin.id, dto);
+    await this.auditLogService.log({
+      adminId: req.admin.id,
+      action: 'auth.credentials_updated',
+      entityType: 'admin',
+      entityId: req.admin.id,
+      metadata: { email: profile.email },
+      ipAddress: getRequestIp(req),
+    });
     ApiResponse.success(res, profile, 'Admin credentials updated successfully');
   };
 }

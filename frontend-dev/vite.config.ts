@@ -68,7 +68,11 @@ export default defineConfig(({ mode }) => {
           target: proxyTarget,
           changeOrigin: true,
         },
-        '/sitemap.xml': {
+        '/robots.txt': {
+          target: proxyTarget,
+          changeOrigin: true,
+        },
+        '^/sitemap(-[a-z0-9-]+)?[.]xml$': {
           target: proxyTarget,
           changeOrigin: true,
         },
