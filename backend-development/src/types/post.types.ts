@@ -1,6 +1,6 @@
 export type PostStatus = 'DRAFT' | 'PUBLISHED';
 
-export type PostSortField = 'created_at' | 'published_at' | 'title';
+export type PostSortField = 'created_at' | 'published_at' | 'title' | 'views_count';
 export type SortOrder = 'ASC' | 'DESC';
 
 export interface PostQueryFilter {
