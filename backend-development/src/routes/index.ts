@@ -8,6 +8,11 @@ import { createSettingsRouter } from '../routers/settings.routes.js';
 import { createSyndicationRouter } from '../routers/syndication.routes.js';
 import { createTagRouter } from '../routers/tag.routes.js';
 import { createUploadRouter } from '../routers/upload.routes.js';
+import { createDiscoveryRouter } from '../routers/discovery.routes.js';
+import { createOgRouter } from '../routers/og.routes.js';
+import { createReactionRouter } from '../routers/reaction.routes.js';
+import { createSearchRouter } from '../routers/search.routes.js';
+import { createSeoRouter } from '../routers/seo.routes.js';
 
 export function createApiRouter(): Router {
   const router = Router();
@@ -21,6 +26,13 @@ export function createApiRouter(): Router {
   router.use('/uploads', createUploadRouter());
   router.use('/settings', createSettingsRouter());
   router.use('/feed', createSyndicationRouter());
+
+  // Phase 2: Reader Experience 2.0 & SEO
+  router.use('/search', createSearchRouter());
+  router.use('/discover', createDiscoveryRouter());
+  router.use('/seo', createSeoRouter());
+  router.use('/og', createOgRouter());
+  router.use('/reactions', createReactionRouter());
 
   return router;
 }

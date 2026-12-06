@@ -24,6 +24,19 @@ import {
   slugifyHeading,
 } from '../../components/common/ArticleContent';
 import { SeoHead } from '../../components/common/SeoHead';
+import {
+  ReadingControls,
+  useReadingPreferences,
+} from '../../components/public/ReadingControls';
+import { ArticleEngagementBar } from '../../components/public/ArticleEngagementBar';
+import {
+  ImageLightbox,
+  LightboxHintBadge,
+  type LightboxImage,
+} from '../../components/common/ImageLightbox';
+import { responsiveSource } from '../../lib/cloudinary';
+import { readerStorage } from '../../lib/readerStorage';
+import { seriesSlug } from '../../services/discoveryApi';
 import { usePostBySlug } from '../../hooks/usePosts';
 import { usePostComments, useSubmitComment } from '../../hooks/useComments';
 import { apiClient } from '../../services/apiClient';
@@ -92,6 +105,9 @@ export const ArticleDetailPage: React.FC = () => {
   );
   const [commentSuccess, setCommentSuccess] = useState(false);
   const [readProgress, setReadProgress] = useState(0);
+  const [activeHeadingId, setActiveHeadingId] = useState<string>('');
+  const [coverLightbox, setCoverLightbox] = useState<LightboxImage | null>(null);
+  const { prefs, setPrefs } = useReadingPreferences();
 
   useEffect(() => {
     const onScroll = () => {
@@ -110,6 +126,12 @@ export const ArticleDetailPage: React.FC = () => {
     };
   }, []);
 
+  // Record reading history locally
+  useEffect(() => {
+    if (post?.slug && post?.title) {
+      readerStorage.markRead({ slug: post.slug, title: post.title });
+    }
+  }, [post?.slug, post?.title]);
   const tableOfContents = useMemo(() => {
     if (!postContent) return [];
     const lines = postContent.split('\n');
@@ -131,6 +153,37 @@ export const ArticleDetailPage: React.FC = () => {
 
     return items;
   }, [postContent]);
+
+  // TOC Scrollspy via IntersectionObserver
+  useEffect(() => {
+    if (tableOfContents.length === 0) {
+      setActiveHeadingId('');
+      return;
+    }
+
+    const elements = tableOfContents
+      .map((item) => document.getElementById(item.id))
+      .filter((el): el is HTMLElement => Boolean(el));
+
+    if (elements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort(
+            (a, b) => a.boundingClientRect.top - b.boundingClientRect.top,
+          );
+        if (visible[0]?.target.id) {
+          setActiveHeadingId(visible[0].target.id);
+        }
+      },
+      { rootMargin: '-88px 0px -65% 0px', threshold: 0 },
+    );
+
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [tableOfContents]);
 
   const totalCommentsCount = useMemo(() => {
     return postComments.reduce(
@@ -360,28 +413,73 @@ export const ArticleDetailPage: React.FC = () => {
         title={post.seo.metaTitle || post.title}
         description={post.seo.metaDescription || post.subtitle}
         ogImage={post.coverImage}
+        ogSlug={post.slug}
         ogType="article"
         canonicalPath={`/blog/${post.slug}`}
         publishedTime={post.publishedAt}
         authorName={post.author.name}
+        jsonLd={[
+          {
+            '@context': 'https://schema.org',
+            '@type': 'BlogPosting',
+            headline: post.title,
+            description: post.seo.metaDescription || post.subtitle,
+            image: post.coverImage || undefined,
+            datePublished: post.publishedAt,
+            dateModified: post.updatedAt || post.publishedAt,
+            author: {
+              '@type': 'Person',
+              name: post.author.name,
+            },
+          },
+          {
+            '@context': 'https://schema.org',
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              {
+                '@type': 'ListItem',
+                position: 1,
+                name: t('article.journal'),
+                item: `${window.location.origin}/blog`,
+              },
+              ...(category
+                ? [
+                    {
+                      '@type': 'ListItem',
+                      position: 2,
+                      name: category.name,
+                      item: `${window.location.origin}/categories/${category.slug}`,
+                    },
+                  ]
+                : []),
+              {
+                '@type': 'ListItem',
+                position: category ? 3 : 2,
+                name: post.title,
+                item: `${window.location.origin}/blog/${post.slug}`,
+              },
+            ],
+          },
+        ]}
       />
-      <div className="mb-6">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <Breadcrumbs
           items={[
             { label: t('article.journal'), href: '/blog' },
             {
               label: category?.name || 'Essays',
-              href: `/blog?category=${category?.id}`,
+              href: category ? `/categories/${category.slug}` : '/blog',
             },
             { label: post.title },
           ]}
         />
+        <ReadingControls prefs={prefs} onChange={setPrefs} />
       </div>
 
       <header className="border-b border-[#E4E4DC] pb-8 mb-8 max-w-4xl">
         <div className="flex flex-wrap items-center gap-3 text-xs font-editorial-sans mb-4">
           <Link
-            to={`/blog?category=${category?.id}`}
+            to={category ? `/categories/${category.slug}` : '/blog'}
             className="px-2.5 py-1 bg-[#FDF2F0] text-[#C93B2B] font-semibold uppercase tracking-wider text-[10px] border border-[#F2C5C0] hover:bg-[#C93B2B] hover:text-white transition-colors"
           >
             {category?.name || 'General'}
@@ -462,11 +560,27 @@ export const ArticleDetailPage: React.FC = () => {
       </header>
 
       <figure className="mb-12 border border-[#E4E4DC] overflow-hidden bg-[#FFFFFF]">
-        <img
-          src={post.coverImage}
-          alt={post.title}
-          className="w-full max-h-[560px] object-cover grayscale contrast-105"
-        />
+        <button
+          type="button"
+          onClick={() =>
+            setCoverLightbox({
+              src: post.coverImage,
+              alt: post.title,
+              caption: post.coverCaption || post.title,
+            })
+          }
+          className="group/img relative block w-full text-left cursor-zoom-in"
+        >
+          <img
+            {...responsiveSource(
+              post.coverImage,
+              '(min-width: 1200px) 1152px, 100vw',
+            )}
+            alt={post.title}
+            className="w-full max-h-[560px] object-cover grayscale contrast-105"
+          />
+          <LightboxHintBadge />
+        </button>
         {post.coverCaption && (
           <figcaption className="p-3 text-xs font-editorial-mono text-[#8E8F96] border-t border-[#E4E4DC] bg-[#FFFFFF]">
             {post.coverCaption}
@@ -474,18 +588,40 @@ export const ArticleDetailPage: React.FC = () => {
         )}
       </figure>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-        <div className="lg:col-span-8 max-w-[720px]">
-          <ArticleContent content={post.content} enableDropCap={true} />
+      <div
+        className={`grid grid-cols-1 ${
+          prefs.focusMode ? '' : 'lg:grid-cols-12'
+        } gap-12 items-start`}
+      >
+        <div
+          className={
+            prefs.focusMode
+              ? 'max-w-[740px] mx-auto w-full'
+              : 'lg:col-span-8 max-w-[720px]'
+          }
+        >
+          <ArticleContent
+            content={post.content}
+            enableDropCap={true}
+            fontScale={prefs.fontScale}
+            lineSpacing={prefs.lineSpacing}
+          />
 
-          <div className="mt-12 pt-6 border-t border-[#E4E4DC] flex flex-wrap items-center gap-2">
+          <ArticleEngagementBar
+            slug={post.slug}
+            title={post.title}
+            excerpt={post.subtitle}
+            coverImage={post.coverImage}
+          />
+
+          <div className="mt-8 pt-6 border-t border-[#E4E4DC] flex flex-wrap items-center gap-2">
             <span className="text-xs font-editorial-mono uppercase tracking-wider text-[#8E8F96] mr-2">
               {t('article.categorizedUnder')}
             </span>
             {post.tags.map((tag) => (
               <Link
                 key={tag}
-                to={`/blog?tag=${tag}`}
+                to={`/tags/${encodeURIComponent(tag)}`}
                 className="px-2 py-1 bg-[#F4F4EE] hover:bg-[#111215] hover:text-[#FBFBF9] text-xs font-editorial-mono text-[#585960] transition-colors"
               >
                 #{tag}
@@ -689,15 +825,19 @@ export const ArticleDetailPage: React.FC = () => {
           </section>
         </div>
 
+        {!prefs.focusMode && (
         <aside className="lg:col-span-4 space-y-8 sticky top-24">
-          {seriesPosts.length > 1 && (
+          {seriesPosts.length > 1 && post.seriesName && (
             <div className="bg-[#FFFFFF] border border-[#C93B2B]/40 p-5">
               <span className="text-[10px] font-editorial-mono uppercase tracking-widest text-[#C93B2B] block mb-1">
                 {language === 'vi' ? 'Chuỗi bài viết' : 'Article Series'}
               </span>
-              <h4 className="text-sm font-bold font-editorial-serif text-[#111215] pb-3 mb-3 border-b border-[#E4E4DC]">
+              <Link
+                to={`/series/${seriesSlug(post.seriesName)}`}
+                className="block text-sm font-bold font-editorial-serif text-[#111215] hover:text-[#C93B2B] pb-3 mb-3 border-b border-[#E4E4DC] transition-colors"
+              >
                 {post.seriesName}
-              </h4>
+              </Link>
               <ol className="space-y-2">
                 {seriesPosts.map((sp, idx) => {
                   const current = sp.id === post.id;
@@ -732,19 +872,26 @@ export const ArticleDetailPage: React.FC = () => {
                 <span>{t('article.toc')}</span>
               </div>
               <nav className="space-y-2 text-xs font-editorial-sans">
-                {tableOfContents.map((item) => (
-                  <a
-                    key={item.id}
-                    href={`#${item.id}`}
-                    className={`block hover:text-[#C93B2B] transition-colors leading-relaxed ${
-                      item.level === 3
-                        ? 'pl-4 text-[#8E8F96]'
-                        : 'text-[#585960] font-medium'
-                    }`}
-                  >
-                    {item.title}
-                  </a>
-                ))}
+                {tableOfContents.map((item) => {
+                  const isActive = activeHeadingId === item.id;
+                  return (
+                    <a
+                      key={item.id}
+                      href={`#${item.id}`}
+                      className={`block transition-colors leading-relaxed border-l-2 pl-2.5 ${
+                        isActive
+                          ? 'border-[#C93B2B] text-[#C93B2B] font-semibold'
+                          : 'border-transparent hover:text-[#C93B2B]'
+                      } ${
+                        item.level === 3
+                          ? 'ml-3 text-[#8E8F96]'
+                          : 'text-[#585960] font-medium'
+                      }`}
+                    >
+                      {item.title}
+                    </a>
+                  );
+                })}
               </nav>
             </div>
           )}
@@ -797,7 +944,13 @@ export const ArticleDetailPage: React.FC = () => {
             </div>
           )}
         </aside>
+        )}
       </div>
+
+      <ImageLightbox
+        image={coverLightbox}
+        onClose={() => setCoverLightbox(null)}
+      />
     </article>
   );
 };

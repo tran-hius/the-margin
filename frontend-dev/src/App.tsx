@@ -11,6 +11,31 @@ import { PublicLayout } from './layouts/PublicLayout';
 import { HomePage } from './pages/public/HomePage';
 
 // Route-based Code Splitting (Public heavy pages & full Admin Studio)
+const ArchivePage = lazy(() =>
+  import('./pages/public/ArchivePage').then((m) => ({
+    default: m.ArchivePage,
+  })),
+);
+const SeriesListPage = lazy(() =>
+  import('./pages/public/SeriesListPage').then((m) => ({
+    default: m.SeriesListPage,
+  })),
+);
+const SeriesDetailPage = lazy(() =>
+  import('./pages/public/SeriesDetailPage').then((m) => ({
+    default: m.SeriesDetailPage,
+  })),
+);
+const TaxonomyPage = lazy(() =>
+  import('./pages/public/TaxonomyPage').then((m) => ({
+    default: m.TaxonomyPage,
+  })),
+);
+const ReadingListPage = lazy(() =>
+  import('./pages/public/ReadingListPage').then((m) => ({
+    default: m.ReadingListPage,
+  })),
+);
 const BlogListingPage = lazy(() =>
   import('./pages/public/BlogListingPage').then((m) => ({
     default: m.BlogListingPage,
@@ -124,6 +149,18 @@ export function App() {
                     <Route index element={<HomePage />} />
                     <Route path="blog" element={<BlogListingPage />} />
                     <Route path="blog/:slug" element={<ArticleDetailPage />} />
+                    <Route path="archive" element={<ArchivePage />} />
+                    <Route path="series" element={<SeriesListPage />} />
+                    <Route path="series/:slug" element={<SeriesDetailPage />} />
+                    <Route
+                      path="categories/:slug"
+                      element={<TaxonomyPage mode="category" />}
+                    />
+                    <Route
+                      path="tags/:slug"
+                      element={<TaxonomyPage mode="tag" />}
+                    />
+                    <Route path="reading-list" element={<ReadingListPage />} />
                     <Route path="about" element={<AboutPage />} />
                     <Route path="search" element={<SearchPage />} />
                     <Route path="*" element={<NotFoundPage />} />

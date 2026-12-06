@@ -4,6 +4,7 @@ import { Search, Clock, ChevronLeft, ChevronRight, X, ArrowUpRight } from 'lucid
 import { useBlog } from '../../context/BlogContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { SeoHead } from '../../components/common/SeoHead';
+import { responsiveSource } from '../../lib/cloudinary';
 
 const ITEMS_PER_PAGE = 5;
 
@@ -264,7 +265,7 @@ export const BlogListingPage: React.FC = () => {
               <div className="md:col-span-4 overflow-hidden border border-[#E4E4DC] aspect-[16/10] sm:aspect-[4/3] bg-[#F4F4EE]">
                 <Link to={`/blog/${post.slug}`} className="block h-full overflow-hidden">
                   <img
-                    src={post.coverImage}
+                    {...responsiveSource(post.coverImage, '(min-width: 768px) 33vw, 100vw')}
                     alt={post.title}
                     className="w-full h-full object-cover grayscale contrast-105 group-hover:grayscale-0 group-hover:scale-105 transition-all duration-500 ease-out"
                     loading="lazy"
