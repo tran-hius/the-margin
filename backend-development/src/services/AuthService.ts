@@ -11,6 +11,7 @@ import { AppError } from '../utils/AppError.js';
 import { JwtUtil } from '../utils/JwtUtil.js';
 import { logger } from '../utils/Logger.js';
 import { PasswordHasher } from '../utils/PasswordHasher.js';
+import { SecurityService } from './SecurityService.js';
 
 interface RefreshFamilySession {
   adminId: number;
@@ -23,17 +24,20 @@ export class AuthService {
   private readonly redisClient: RedisClient;
   private readonly passwordHasher: PasswordHasher;
   private readonly jwtUtil: JwtUtil;
+  private readonly securityService: SecurityService;
 
   constructor(
     adminRepository: IAdminRepository,
     redisClient: RedisClient = RedisClient.getInstance(),
     passwordHasher: PasswordHasher = new PasswordHasher(),
     jwtUtil: JwtUtil = new JwtUtil(),
+    securityService?: SecurityService,
   ) {
     this.adminRepository = adminRepository;
     this.redisClient = redisClient;
     this.passwordHasher = passwordHasher;
     this.jwtUtil = jwtUtil;
+    this.securityService = securityService ?? new SecurityService(redisClient);
   }
 
   private getFamilyKey(familyId: string): string {
@@ -56,6 +60,20 @@ export class AuthService {
     );
     if (!isPasswordValid) {
       throw AppError.unauthorized('Invalid email or password');
+    }
+
+    const twoFaEnabled = await this.securityService.is2faEnabled(admin.id);
+    if (twoFaEnabled) {
+      if (!dto.totpCode) {
+        throw AppError.unauthorized('Two-factor authentication code required');
+      }
+      const valid2fa = await this.securityService.verify2fa(
+        admin.id,
+        dto.totpCode,
+      );
+      if (!valid2fa) {
+        throw AppError.unauthorized('Invalid two-factor authentication code');
+      }
     }
 
     const accessToken = this.jwtUtil.signAccessToken({
@@ -89,6 +107,11 @@ export class AuthService {
         'EX',
         appConfig.jwt.refreshTtlSeconds,
       );
+
+    await this.securityService.registerSession(admin.id, familyId, {
+      ip: dto.sessionMeta?.ip ?? null,
+      userAgent: dto.sessionMeta?.userAgent ?? null,
+    });
 
     const csrfToken = this.passwordHasher.generateCsrfToken();
 

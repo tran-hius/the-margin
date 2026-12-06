@@ -50,6 +50,8 @@ const envSchema = z.object({
   SMTP_PASS: z.string().optional().default(''),
   MAIL_FROM: z.string().default('The Margin <newsletter@themargin.editorial>'),
   PUBLIC_APP_URL: z.string().default('http://localhost:5173'),
+
+  SENTRY_DSN: z.string().optional().default(''),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
@@ -100,5 +102,8 @@ export const env = {
     smtpPass: parsedEnv.data.SMTP_PASS,
     from: parsedEnv.data.MAIL_FROM,
     publicAppUrl: parsedEnv.data.PUBLIC_APP_URL,
+  },
+  observability: {
+    sentryDsn: parsedEnv.data.SENTRY_DSN,
   },
 };

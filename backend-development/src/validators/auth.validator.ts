@@ -4,6 +4,7 @@ export const loginSchema = z.object({
   body: z.object({
     email: z.string().email('Invalid email address'),
     password: z.string().min(1, 'Password is required'),
+    totpCode: z.string().trim().min(6).max(20).optional(),
   }),
 });
 

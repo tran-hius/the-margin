@@ -20,8 +20,20 @@ export class AuthController {
   }
 
   public login = async (req: Request, res: Response): Promise<void> => {
-    const { email, password } = req.body as { email: string; password: string };
-    const result = await this.authService.login({ email, password });
+    const { email, password, totpCode } = req.body as {
+      email: string;
+      password: string;
+      totpCode?: string;
+    };
+    const result = await this.authService.login({
+      email,
+      password,
+      totpCode,
+      sessionMeta: {
+        ip: req.ip ?? req.socket.remoteAddress ?? null,
+        userAgent: req.get('user-agent') ?? null,
+      },
+    });
 
     res.cookie(
       appConfig.cookies.refreshTokenName,
